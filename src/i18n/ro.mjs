@@ -14,7 +14,7 @@ export const ro = {
     allRecipesShort: "Rețete",
     privacy: "Confidențialitate",
     switchLangCode: "EN",
-    switchLangAria: "Switch to English",
+    switchLangAria: "Schimbă în engleză",
     recipeCount: (n) => `${n} ${n === 1 ? "rețetă" : "rețete"}`,
   },
   explore: {

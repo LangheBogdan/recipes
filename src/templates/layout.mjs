@@ -150,7 +150,6 @@ export function renderLayout({
             class="site-nav__lang"
             href="${escapeHtml(alternateLangHref)}"
             hreflang="${targetLang}"
-            lang="${targetLang}"
             aria-label="${escapeHtml(msg.nav.switchLangAria)}"
             data-lang-switch
             data-from-lang="${escapeHtml(lang)}"

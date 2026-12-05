@@ -293,6 +293,12 @@ test("buildSite generates full Romanian edition under dist/ro/ with localized sl
     assert.ok(roExplore.includes('hreflang="ro"'));
     assert.ok(roExplore.includes('hreflang="x-default"'));
     assert.ok(roExplore.includes("data-lang-switch"));
+    assert.ok(roExplore.includes('aria-label="Schimbă în engleză"'));
+    assert.ok(!roExplore.includes('hreflang="en"\n            lang="en"'));
+
+    const enExplore = readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.ok(enExplore.includes('aria-label="Switch to Romanian"'));
+    assert.ok(!enExplore.includes('hreflang="ro"\n            lang="ro"'));
 
     const roScovergi = readFileSync(
       path.join(outDir, "ro", "retete", "scovergi-de-post.html"),

@@ -283,6 +283,12 @@ test("committed data/recipes.sqlite matches data/schema.sql + data/seed.sql with
         getAllRecipes(rebuiltDb),
         "Run npm run db:dump to update seed.sql or npm run db:seed to rebuild recipes.sqlite",
       );
+      assert.deepEqual(
+        getAllRecipes(committedDb, { lang: "ro" }),
+        getAllRecipes(rebuiltDb, { lang: "ro" }),
+        "Romanian translations drifted between data/recipes.sqlite and data/seed.sql",
+      );
+      assert.equal(getAllRecipes(committedDb, { lang: "ro" }).length, 27);
     } finally {
       committedDb.close();
       rebuiltDb.close();
