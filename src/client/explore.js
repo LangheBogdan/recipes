@@ -9,6 +9,7 @@ import {
   trackEvent,
 } from "./analytics.mjs";
 import { initConversionDialog } from "./conversions.mjs";
+import { getClientLang, getClientMessages } from "./i18n.mjs";
 
 async function loadIndex() {
   const embedded = document.getElementById("recipe-index-data");
@@ -60,6 +61,8 @@ async function initExplore() {
 
   const recipes = await loadIndex();
   const state = parseExploreParams(window.location.search);
+  const lang = getClientLang();
+  const msg = getClientMessages(lang);
   let lastFilteredCount = recipes.length;
 
   initAnalytics();
@@ -130,11 +133,10 @@ async function initExplore() {
     const shown = filtered.length;
     lastFilteredCount = shown;
     if (resultsCount) {
-      const noun = total === 1 ? "recipe" : "recipes";
       resultsCount.textContent =
         shown === total
-          ? `${total} ${noun}`
-          : `Showing ${shown} of ${total} ${noun}`;
+          ? msg.recipeCountAll(total)
+          : msg.recipeCountFiltered(shown, total);
     }
 
     if (emptyState) {
@@ -142,17 +144,15 @@ async function initExplore() {
       if (emptyQueryText && shown === 0) {
         const parts = [];
         if (state.query.trim()) parts.push(`"${state.query.trim()}"`);
-        if (state.category) parts.push(`category ${state.category}`);
+        if (state.category) parts.push(msg.emptyCategory(state.category));
         if (state.tag) {
           const activeChip = tagChips.find(
             (c) => c.getAttribute("data-tag-chip") === state.tag,
           );
-          parts.push(`tag ${activeChip?.textContent?.trim() || state.tag}`);
+          parts.push(msg.emptyTag(activeChip?.textContent?.trim() || state.tag));
         }
         emptyQueryText.textContent =
-          parts.length > 0
-            ? `No recipes matched ${parts.join(" · ")}.`
-            : "No recipes matched the selected filters.";
+          parts.length > 0 ? msg.emptyMatched(parts) : msg.emptyDefault;
       }
     }
 
@@ -265,6 +265,7 @@ async function initExplore() {
     searchTracker.flush();
     trackEvent("select_recipe", {
       recipe_slug: link.getAttribute("data-recipe-slug") || "",
+      localized_slug: link.getAttribute("data-localized-slug") || "",
       recipe_title: link.getAttribute("data-recipe-title") || "",
       recipe_category: link.getAttribute("data-recipe-category") || "",
       from_search: state.query.trim().length > 0,

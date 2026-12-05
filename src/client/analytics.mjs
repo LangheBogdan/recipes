@@ -1,6 +1,19 @@
-const CONSENT_STORAGE_KEY = "lbl_analytics_consent";
+export const CONSENT_STORAGE_KEY = "lbl_analytics_consent";
 const GA4_ID_RE = /^G-[A-Z0-9]{4,20}$/i;
 const EMAIL_RE = /\b[^\s@]+@[^\s@]+\.[^\s@]+\b/g;
+
+export function buildAnalyticsEventParams(params = {}, fallbackLang = "en") {
+  const docLang =
+    typeof document !== "undefined" && document.documentElement?.lang
+      ? document.documentElement.lang.toLowerCase().startsWith("ro")
+        ? "ro"
+        : "en"
+      : fallbackLang;
+  return {
+    content_language: docLang,
+    ...params,
+  };
+}
 
 export function isLoopbackHost(hostname) {
   const host = String(hostname || "").trim().toLowerCase();
@@ -131,8 +144,21 @@ export function trackEvent(eventName, params = {}) {
   if (typeof window === "undefined" || typeof window.gtag !== "function") {
     return false;
   }
-  window.gtag("event", eventName, params);
+  window.gtag("event", eventName, buildAnalyticsEventParams(params));
   return true;
+}
+
+export function bindLanguageSwitchTracking() {
+  if (typeof document === "undefined") return;
+  for (const link of document.querySelectorAll("[data-lang-switch]")) {
+    link.addEventListener("click", () => {
+      trackEvent("switch_language", {
+        from_lang: link.getAttribute("data-from-lang") || "",
+        to_lang: link.getAttribute("data-to-lang") || "",
+        page_type: link.getAttribute("data-page-type") || "",
+      });
+    });
+  }
 }
 
 export function initAnalytics() {
@@ -141,6 +167,7 @@ export function initAnalytics() {
   }
 
   const measurementId = (document.body?.getAttribute("data-ga-id") || "").trim();
+  bindLanguageSwitchTracking();
   if (!GA4_ID_RE.test(measurementId)) {
     return false;
   }

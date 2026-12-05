@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  CONSENT_STORAGE_KEY,
+  buildAnalyticsEventParams,
   createSearchTracker,
   isLoopbackHost,
   sanitizeSearchTerm,
@@ -82,4 +84,22 @@ test("createSearchTracker debounces, deduplicates, flags zero_results, and suppo
   tracker.cancel();
   assert.equal(tracker.flush(), false);
   assert.equal(events.length, 2);
+});
+
+test("preserves lbl_analytics_consent storage key and attaches content_language to event params", () => {
+  assert.equal(CONSENT_STORAGE_KEY, "lbl_analytics_consent");
+  assert.deepEqual(
+    buildAnalyticsEventParams({ recipe_slug: "scovergi-vegan-romanian-doughnuts" }, "ro"),
+    {
+      content_language: "ro",
+      recipe_slug: "scovergi-vegan-romanian-doughnuts",
+    },
+  );
+  assert.deepEqual(
+    buildAnalyticsEventParams({ content_language: "en", recipe_slug: "pancakes" }, "ro"),
+    {
+      content_language: "en",
+      recipe_slug: "pancakes",
+    },
+  );
 });

@@ -1,20 +1,27 @@
 import { initAnalytics, trackEvent } from "./analytics.mjs";
 import { initConversionDialog } from "./conversions.mjs";
+import { getClientLang, getClientMessages } from "./i18n.mjs";
 
-const UNIT_PREF_KEY = "recipes_unit_mode";
+function getUnitPrefKey(lang) {
+  return `recipes_unit_mode_${lang === "ro" ? "ro" : "en"}`;
+}
 
-function readUnitPreference() {
+function readUnitPreference(lang, defaultMode) {
+  const fallback = defaultMode === "grams" ? "grams" : "original";
   try {
-    const stored = window.localStorage.getItem(UNIT_PREF_KEY);
-    return stored === "grams" ? "grams" : "original";
+    const stored = window.localStorage.getItem(getUnitPrefKey(lang));
+    if (stored === "grams" || stored === "original") {
+      return stored;
+    }
+    return fallback;
   } catch {
-    return "original";
+    return fallback;
   }
 }
 
-function saveUnitPreference(mode) {
+function saveUnitPreference(lang, mode) {
   try {
-    window.localStorage.setItem(UNIT_PREF_KEY, mode);
+    window.localStorage.setItem(getUnitPrefKey(lang), mode);
   } catch {
     // Ignore storage errors in private browsing modes
   }
@@ -24,9 +31,16 @@ function initRecipePage() {
   initAnalytics();
   initConversionDialog();
 
+  const lang = getClientLang();
+  const msg = getClientMessages(lang);
   const article = document.querySelector("[data-recipe-article]");
+  const defaultUnit =
+    article?.getAttribute("data-default-unit") === "grams"
+      ? "grams"
+      : "original";
   const recipeMeta = {
     recipe_slug: article?.getAttribute("data-recipe-slug") || "",
+    localized_slug: article?.getAttribute("data-localized-slug") || "",
     recipe_title: article?.getAttribute("data-recipe-title") || document.title,
     recipe_category: article?.getAttribute("data-recipe-category") || "",
   };
@@ -62,12 +76,12 @@ function initRecipePage() {
       }
     }
     if (persist) {
-      saveUnitPreference(effective);
+      saveUnitPreference(lang, effective);
     }
   }
 
   if (unitButtons.length > 0 && ingredientTexts.length > 0) {
-    applyUnitMode(readUnitPreference(), false);
+    applyUnitMode(readUnitPreference(lang, defaultUnit), false);
     for (const btn of unitButtons) {
       btn.addEventListener("click", () => {
         const nextMode = btn.getAttribute("data-unit-toggle") || "original";
@@ -226,9 +240,9 @@ function initRecipePage() {
       try {
         await navigator.clipboard.writeText(window.location.href);
         trackEvent("recipe_share", { ...recipeMeta, method: "clipboard" });
-        showToast("Link copied");
+        showToast(msg.linkCopied);
       } catch {
-        showToast("Copy link from address bar");
+        showToast(msg.copyAddressBar);
       }
     });
   }

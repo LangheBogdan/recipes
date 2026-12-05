@@ -111,6 +111,47 @@ test("normalizes diacritics, case, and punctuation safely", () => {
   );
 });
 
+test("normalizes Romanian diacritics (comma-below and cedilla) for ASCII search queries", () => {
+  assert.equal(
+    normalizeText("Gogoși pufoase cu făină, lămâie și țelină — şţâî"),
+    "gogosi pufoase cu faina, lamaie si telina — stai",
+  );
+
+  const roFixtures = [
+    {
+      slug: "gogosi-pufoase-cu-lapte-oua-si-lamaie",
+      title: "Gogoși pufoase cu lapte, ouă și lămâie",
+      summary: "Gogoși tradiționale românești cu coajă de lămâie.",
+      category: "Deserturi",
+      cuisine: "Românească",
+      totalMinutes: 60,
+      tags: [{ slug: "dulce", name: "Dulce" }],
+      ingredients: ["500 g făină albă", "Coaja de la 1 lămâie"],
+      createdAt: "2026-12-05 10:00:00",
+    },
+    {
+      slug: "friganele",
+      title: "Frigănele",
+      summary: "Felii de pâine înmuiate în ou și lapte.",
+      category: "Mic dejun",
+      cuisine: "Românească",
+      totalMinutes: 15,
+      tags: [{ slug: "rapid-si-usor", name: "Rapid și ușor" }],
+      ingredients: ["6 felii pâine", "3 ouă"],
+      createdAt: "2026-12-05 10:00:00",
+    },
+  ];
+
+  assert.deepEqual(
+    filterAndSortRecipes(roFixtures, { query: "gogosi faina" }).map((r) => r.slug),
+    ["gogosi-pufoase-cu-lapte-oua-si-lamaie"],
+  );
+  assert.deepEqual(
+    filterAndSortRecipes(roFixtures, { query: "friganele paine" }).map((r) => r.slug),
+    ["friganele"],
+  );
+});
+
 test("ranks matches by priority (title prefix > title substring > tag/category > ingredient > summary)", () => {
   const rankFixtures = [
     {
