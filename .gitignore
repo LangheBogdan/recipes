@@ -25,3 +25,7 @@ npm-debug.log*
 
 # TODO
 TODO.md
+
+# Local scratch & raw recipe imports
+tmp/
+src/recipes_text/
