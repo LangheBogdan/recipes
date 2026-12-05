@@ -113,6 +113,118 @@ export const KITCHEN_TIPS = [
   "Brown sugar is measured packed; flour is spooned and leveled, never scooped.",
 ];
 
+const RO_UNIT_LABELS = {
+  cup: "cană",
+  tbsp: "lingură",
+  tsp: "linguriță",
+  stick: "baton (unt)",
+  oz: "oz (greutate)",
+  lb: "lb (greutate)",
+  fl_oz: "fl oz",
+};
+
+const RO_CATEGORY_LABELS = {
+  "Flour & Dry Ingredients": "Făină și ingrediente uscate",
+  "Butter & Fats": "Unt și grăsimi",
+  Liquids: "Lichide",
+  "Nuts & Seeds": "Nuci și semințe",
+  "Cheese & Dairy": "Brânzeturi și lactate",
+  "Grains & Pasta": "Cereale și paste",
+  "Vegetables (Chopped)": "Legume (tocate)",
+  "Spices & Seasonings": "Condimente și ierburi",
+};
+
+const RO_ITEM_LABELS = {
+  "ap-flour": { name: "Făină albă universală", note: "1 lingură = 8g · 1 linguriță = 3g" },
+  "bread-flour": { name: "Făină de pâine (tip 650)" },
+  "whole-wheat-flour": { name: "Făină integrală" },
+  "granulated-sugar": { name: "Zahăr tos" },
+  "brown-sugar": { name: "Zahăr brun (tasat)" },
+  "powdered-sugar": { name: "Zahăr pudră" },
+  "cocoa-powder": { name: "Cacao pudră" },
+  "baking-powder": { name: "Praf de copt / bicarbonat", note: "1 linguriță ≈ 5g" },
+  cornstarch: { name: "Amidon de porumb", note: "1 lingură = 8g" },
+  butter: { name: "Unt", note: "1 baton = 113g · 1 lingură = 14g · 1 linguriță = 5g" },
+  oil: { name: "Ulei neutru / de măsline", note: "1 lingură = 14g" },
+  "water-milk": { name: "Apă / lapte / smântână lichidă", note: "1 lingură = 15g · 1 linguriță = 5g" },
+  honey: { name: "Miere", note: "1 lingură ≈ 21g" },
+  "maple-syrup": { name: "Sirop de arțar", note: "1 lingură ≈ 20g" },
+  almonds: { name: "Migdale" },
+  walnuts: { name: "Nuci" },
+  peanuts: { name: "Arahide" },
+  "sunflower-seeds": { name: "Semințe de floarea-soarelui" },
+  "sesame-seeds": { name: "Semințe de susan" },
+  "chia-seeds": { name: "Semințe de chia", note: "1 lingură = 12g" },
+  "shredded-cheese": { name: "Brânză rasă" },
+  ricotta: { name: "Ricotta / urdă cremoasă" },
+  "sour-cream": { name: "Smântână" },
+  yogurt: { name: "Iaurt grecesc / simplu" },
+  "cream-cheese": { name: "Cremă de brânză" },
+  rice: { name: "Orez (negătit)" },
+  pasta: { name: "Paste (negătite)" },
+  oats: { name: "Fulgi de ovăz" },
+  quinoa: { name: "Quinoa" },
+  couscous: { name: "Cușcuș" },
+  onion: { name: "Ceapă (tocată)" },
+  carrot: { name: "Morcov (tocat)" },
+  "bell-pepper": { name: "Ardei gras (tocat)" },
+  tomato: { name: "Roșii (tocate)" },
+  spinach: { name: "Spanac (frunze proaspete)" },
+  broccoli: { name: "Buchețele de broccoli" },
+  salt: { name: "Sare fină", display: "18g / lingură", note: "1 lingură = 18g · 1 linguriță = 6g" },
+  pepper: { name: "Piper negru măcinat", display: "6g / lingură", note: "1 lingură = 6g · 1 linguriță = 2g" },
+  "dried-herbs": { name: "Ierburi uscate", display: "3–4g / lingură", note: "1 linguriță = 1–2g" },
+};
+
+const RO_VOLUME_REFERENCE = [
+  { cup: "1 cană", tbsp: "16 linguri", tsp: "48 lingurițe", ml: "240 ml" },
+  { cup: "3/4 cană", tbsp: "12 linguri", tsp: "36 lingurițe", ml: "180 ml" },
+  { cup: "2/3 cană", tbsp: "10,6 linguri", tsp: "32 lingurițe", ml: "160 ml" },
+  { cup: "1/2 cană", tbsp: "8 linguri", tsp: "24 lingurițe", ml: "120 ml" },
+  { cup: "1/3 cană", tbsp: "5,3 linguri", tsp: "16 lingurițe", ml: "80 ml" },
+  { cup: "1/4 cană", tbsp: "4 linguri", tsp: "12 lingurițe", ml: "60 ml" },
+  { cup: "1 lingură", tbsp: "1 lingură", tsp: "3 lingurițe", ml: "15 ml" },
+  { cup: "1 linguriță", tbsp: "1/3 lingură", tsp: "1 linguriță", ml: "5 ml" },
+];
+
+const RO_KITCHEN_TIPS = [
+  "Ouă: 1 ou mare ≈ 50g (albuș ≈ 30g, gălbenuș ≈ 20g).",
+  "Pentru copt, rotunjește greutățile peste 25g la cel mai apropiat multiplu de 5g.",
+  "Zahărul brun se măsoară tasat; făina se pune cu lingura în cană și se nivelează, nu se presează.",
+];
+
+export function getConversionDataset(lang = "en") {
+  if (lang !== "ro") {
+    return {
+      units: UNIT_OPTIONS,
+      groups: CONVERSION_GROUPS,
+      volumeReference: VOLUME_REFERENCE,
+      tips: KITCHEN_TIPS,
+    };
+  }
+
+  return {
+    units: UNIT_OPTIONS.map((unit) => ({
+      ...unit,
+      label: RO_UNIT_LABELS[unit.id] ?? unit.label,
+    })),
+    groups: CONVERSION_GROUPS.map((group) => ({
+      category: RO_CATEGORY_LABELS[group.category] ?? group.category,
+      items: group.items.map((item) => {
+        const roItem = RO_ITEM_LABELS[item.id];
+        return {
+          ...item,
+          name: roItem?.name ?? item.name,
+          display: roItem?.display ?? item.display,
+          note: roItem?.note ?? item.note,
+        };
+      }),
+    })),
+    volumeReference: RO_VOLUME_REFERENCE,
+    tips: RO_KITCHEN_TIPS,
+  };
+}
+
 const ITEMS_BY_ID = new Map(
   CONVERSION_GROUPS.flatMap((group) =>
     group.items.map((item) => [item.id, item]),

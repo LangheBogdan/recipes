@@ -5,8 +5,10 @@ import {
   CONVERSION_GROUPS,
   VOLUME_REFERENCE,
   convertToGrams,
+  getConversionDataset,
   roundKitchenGrams,
 } from "../src/client/conversions-data.mjs";
+import { formatMinutes, getMessages } from "../src/i18n/index.mjs";
 
 test("convertToGrams converts cups, tablespoons, teaspoons, sticks, oz, and lb accurately", () => {
   const flour2Cups = convertToGrams("ap-flour", 2, "cup");
@@ -68,4 +70,47 @@ test("CONVERSION_GROUPS covers all expected kitchen categories with unique IDs",
   }
   assert.ok(ids.size >= 30);
   assert.ok(VOLUME_REFERENCE.length >= 6);
+});
+
+test("getConversionDataset('ro') mirrors EN IDs and numeric gramsPerCup 1:1 with Romanian labels", () => {
+  const en = getConversionDataset("en");
+  const ro = getConversionDataset("ro");
+
+  assert.deepEqual(
+    ro.units.map((u) => u.id),
+    en.units.map((u) => u.id),
+  );
+  assert.equal(ro.units.find((u) => u.id === "cup").label, "cană");
+  assert.equal(ro.units.find((u) => u.id === "tbsp").label, "lingură");
+  assert.equal(ro.units.find((u) => u.id === "tsp").label, "linguriță");
+
+  assert.equal(ro.groups.length, en.groups.length);
+  for (let i = 0; i < en.groups.length; i++) {
+    assert.notEqual(ro.groups[i].category, en.groups[i].category);
+    assert.equal(ro.groups[i].items.length, en.groups[i].items.length);
+    for (let j = 0; j < en.groups[i].items.length; j++) {
+      assert.equal(ro.groups[i].items[j].id, en.groups[i].items[j].id);
+      assert.equal(
+        ro.groups[i].items[j].gramsPerCup,
+        en.groups[i].items[j].gramsPerCup,
+      );
+    }
+  }
+  const roFlour = ro.groups.flatMap((g) => g.items).find((i) => i.id === "ap-flour");
+  assert.ok(roFlour.name.includes("Făină"));
+  assert.equal(ro.volumeReference.length, en.volumeReference.length);
+  assert.equal(ro.tips.length, en.tips.length);
+});
+
+test("getMessages('ro') and formatMinutes keep unified brand Recipes by LBL and localized Romanian copy", () => {
+  const en = getMessages("en");
+  const ro = getMessages("ro");
+  assert.equal(en.brandName, "Recipes by LBL");
+  assert.equal(ro.brandName, "Recipes by LBL");
+  assert.equal(ro.explorePageTitle, "Recipes by LBL — Explorează rețete");
+  assert.equal(ro.catalogName, "Catalog Recipes by LBL");
+  assert.equal(formatMinutes(80, "en"), "1 hr 20 min");
+  assert.equal(formatMinutes(80, "ro"), "1 h 20 min");
+  assert.equal(formatMinutes(60, "ro"), "1 h");
+  assert.equal(formatMinutes(15, "ro"), "15 min");
 });

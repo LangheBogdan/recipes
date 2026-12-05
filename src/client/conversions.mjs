@@ -1,17 +1,22 @@
 import {
-  CONVERSION_GROUPS,
-  KITCHEN_TIPS,
-  UNIT_OPTIONS,
-  VOLUME_REFERENCE,
   convertToGrams,
+  getConversionDataset,
 } from "./conversions-data.mjs";
 import { trackEvent } from "./analytics.mjs";
+import { getClientLang, getClientMessages } from "./i18n.mjs";
 
 function formatGrams(value) {
   return Number.isInteger(value) ? `${value} g` : `${value.toFixed(1)} g`;
 }
 
-function populateDialog(dialog) {
+function normalizeSearch(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function populateDialog(dialog, dataset) {
   const ingredientSelect = dialog.querySelector("[data-conv-ingredient]");
   const unitSelect = dialog.querySelector("[data-conv-unit]");
   const tablesContainer = dialog.querySelector("[data-conv-tables]");
@@ -19,7 +24,7 @@ function populateDialog(dialog) {
   const tipsList = dialog.querySelector("[data-conv-tips]");
 
   if (ingredientSelect && ingredientSelect.options.length === 0) {
-    for (const group of CONVERSION_GROUPS) {
+    for (const group of dataset.groups) {
       const optgroup = document.createElement("optgroup");
       optgroup.label = group.category;
       for (const item of group.items) {
@@ -33,7 +38,7 @@ function populateDialog(dialog) {
   }
 
   if (unitSelect && unitSelect.options.length === 0) {
-    for (const unit of UNIT_OPTIONS) {
+    for (const unit of dataset.units) {
       const opt = document.createElement("option");
       opt.value = unit.id;
       opt.textContent = unit.label;
@@ -42,7 +47,7 @@ function populateDialog(dialog) {
   }
 
   if (tablesContainer && tablesContainer.childElementCount === 0) {
-    for (const group of CONVERSION_GROUPS) {
+    for (const group of dataset.groups) {
       const section = document.createElement("section");
       section.className = "conv-group";
 
@@ -56,7 +61,9 @@ function populateDialog(dialog) {
       for (const item of group.items) {
         const row = document.createElement("div");
         row.className = "conv-list__row";
-        row.dataset.convSearch = `${group.category} ${item.name} ${item.note ?? ""}`.toLowerCase();
+        row.dataset.convSearch = normalizeSearch(
+          `${group.category} ${item.name} ${item.note ?? ""}`,
+        );
 
         const dt = document.createElement("dt");
         dt.className = "conv-list__term";
@@ -81,7 +88,7 @@ function populateDialog(dialog) {
   }
 
   if (volumeBody && volumeBody.childElementCount === 0) {
-    for (const row of VOLUME_REFERENCE) {
+    for (const row of dataset.volumeReference) {
       const tr = document.createElement("tr");
       for (const val of [row.cup, row.tbsp, row.tsp, row.ml]) {
         const td = document.createElement("td");
@@ -93,7 +100,7 @@ function populateDialog(dialog) {
   }
 
   if (tipsList && tipsList.childElementCount === 0) {
-    for (const tip of KITCHEN_TIPS) {
+    for (const tip of dataset.tips) {
       const li = document.createElement("li");
       li.textContent = tip;
       tipsList.append(li);
@@ -105,7 +112,11 @@ export function initConversionDialog() {
   const dialog = document.getElementById("conversion-dialog");
   if (!dialog) return;
 
-  populateDialog(dialog);
+  const lang = getClientLang();
+  const msg = getClientMessages(lang);
+  const dataset = getConversionDataset(lang);
+
+  populateDialog(dialog, dataset);
 
   const amountInput = dialog.querySelector("[data-conv-amount]");
   const unitSelect = dialog.querySelector("[data-conv-unit]");
@@ -123,7 +134,7 @@ export function initConversionDialog() {
     );
     if (!output) {
       resultEl.textContent = "—";
-      if (roundedEl) roundedEl.textContent = "Enter a positive quantity.";
+      if (roundedEl) roundedEl.textContent = msg.convInvalid;
       return;
     }
 
@@ -131,8 +142,8 @@ export function initConversionDialog() {
     if (roundedEl) {
       roundedEl.textContent =
         output.roundedGrams !== output.exactGrams
-          ? `Kitchen scale rounding: ~${formatGrams(output.roundedGrams)}`
-          : "Exact kitchen weight";
+          ? msg.convRounded(formatGrams(output.roundedGrams))
+          : msg.convExact;
     }
   }
 
@@ -142,7 +153,7 @@ export function initConversionDialog() {
 
   if (filterInput) {
     filterInput.addEventListener("input", () => {
-      const q = filterInput.value.trim().toLowerCase();
+      const q = normalizeSearch(filterInput.value.trim());
       for (const groupEl of dialog.querySelectorAll(".conv-group")) {
         let visibleCount = 0;
         for (const row of groupEl.querySelectorAll(".conv-list__row")) {
