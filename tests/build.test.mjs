@@ -96,6 +96,7 @@ test("no generated HTML contains root-absolute URLs and all local href/src targe
         if (
           ref.startsWith("http://") ||
           ref.startsWith("https://") ||
+          ref.startsWith("data:") ||
           ref.startsWith("#") ||
           ref.startsWith("mailto:")
         ) {
