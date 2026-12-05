@@ -6,11 +6,17 @@ import {
   toAbsoluteUrl,
 } from "./seo.mjs";
 import { getSiteConfig } from "../site-config.mjs";
+import { getMessages } from "../i18n/index.mjs";
 
-function renderRecipeCard(recipe, index, variantGroupCounts) {
-  const href = `./recipes/${encodeURIComponent(recipe.slug)}.html`;
-  const imgSrc = `./images/${encodeURIComponent(recipe.imagePath)}`;
-  const timeText = formatMinutes(recipe.totalMinutes);
+function renderRecipeCard(
+  recipe,
+  index,
+  variantGroupCounts,
+  { assetBase, recipeLinkBase, lang, msg },
+) {
+  const href = `${recipeLinkBase}${encodeURIComponent(recipe.slug)}.html`;
+  const imgSrc = `${assetBase}images/${encodeURIComponent(recipe.imagePath)}`;
+  const timeText = formatMinutes(recipe.totalMinutes, lang);
   const groupCount = recipe.variantGroup
     ? variantGroupCounts.get(recipe.variantGroup) ?? 0
     : 0;
@@ -41,7 +47,7 @@ function renderRecipeCard(recipe, index, variantGroupCounts) {
 
   const variantBadge =
     groupCount > 1
-      ? `<span class="recipe-card__variant-badge tabular-nums">${icons.layers}<span>${groupCount} variations</span></span>`
+      ? `<span class="recipe-card__variant-badge tabular-nums">${icons.layers}<span>${escapeHtml(msg.explore.variationsCount(groupCount))}</span></span>`
       : "";
 
   const tagsHtml =
@@ -50,6 +56,9 @@ function renderRecipeCard(recipe, index, variantGroupCounts) {
           .map((t) => `<span class="tag-pill">${escapeHtml(t.name)}</span>`)
           .join("")}</div>`
       : "";
+
+  const canonicalSlug = recipe.canonicalSlug || recipe.slug;
+  const canonicalCategory = recipe.canonicalCategory || recipe.category;
 
   return `        <article class="recipe-card" data-recipe-card data-slug="${escapeHtml(recipe.slug)}">
           <div>
@@ -83,11 +92,12 @@ function renderRecipeCard(recipe, index, variantGroupCounts) {
               class="recipe-card__link"
               href="${href}"
               data-recipe-link
-              data-recipe-slug="${escapeHtml(recipe.slug)}"
+              data-recipe-slug="${escapeHtml(canonicalSlug)}"
+              data-localized-slug="${escapeHtml(recipe.slug)}"
               data-recipe-title="${escapeHtml(recipe.title)}"
-              data-recipe-category="${escapeHtml(recipe.category)}"
+              data-recipe-category="${escapeHtml(canonicalCategory)}"
             >
-              <span>View Recipe</span>
+              <span>${escapeHtml(msg.explore.viewRecipe)}</span>
               ${icons.arrowRight}
             </a>
           </footer>
@@ -100,10 +110,19 @@ export function renderExplorePage({
   tags,
   searchIndexJson,
   siteConfig = getSiteConfig(),
+  lang = "en",
+  assetBase = "./",
+  homeHref = "./",
+  alternateLangHref = null,
+  pagePath = "",
+  recipeBasePath = "recipes/",
+  recipeLinkBase = "./recipes/",
+  alternates = null,
 }) {
+  const msg = getMessages(lang);
   const safeEmbeddedJson = searchIndexJson.replace(/</g, "\\u003c");
   const totalCount = recipes.length;
-  const countLabel = `${totalCount} ${totalCount === 1 ? "recipe" : "recipes"}`;
+  const countLabel = msg.nav.recipeCount(totalCount);
 
   const categoryOptions = categories
     .map(
@@ -130,34 +149,42 @@ export function renderExplorePage({
   }
 
   const cardsHtml = recipes
-    .map((recipe, index) => renderRecipeCard(recipe, index, variantGroupCounts))
+    .map((recipe, index) =>
+      renderRecipeCard(recipe, index, variantGroupCounts, {
+        assetBase,
+        recipeLinkBase,
+        lang,
+        msg,
+      }),
+    )
     .join("\n");
 
+  const e = msg.explore;
   const bodyHtml = `    <main class="page-main page-main--explore">
       <section class="explore-intro">
-        <span class="explore-intro__eyebrow">Personal Cookbook</span>
-        <h1 class="explore-intro__title">Explore Recipes</h1>
+        <span class="explore-intro__eyebrow">${escapeHtml(e.eyebrow)}</span>
+        <h1 class="explore-intro__title">${escapeHtml(e.title)}</h1>
         <p class="explore-intro__subtitle">
-          Search across titles, ingredients, and tags to find what to cook next.
+          ${escapeHtml(e.subtitle)}
         </p>
       </section>
 
-      <section class="search-panel" aria-label="Recipe search">
+      <section class="search-panel" aria-label="${escapeHtml(e.searchSectionLabel)}">
         <div class="search-field">
           <span class="search-field__icon">${icons.search}</span>
-          <label class="sr-only" for="recipe-search">Search recipes</label>
+          <label class="sr-only" for="recipe-search">${escapeHtml(e.searchLabel)}</label>
           <input
             id="recipe-search"
             class="search-field__input"
             type="search"
-            placeholder="Search recipes by title, ingredient, or tag…"
+            placeholder="${escapeHtml(e.searchPlaceholder)}"
             autocomplete="off"
             data-search-input
           />
           <button
             class="search-field__clear"
             type="button"
-            aria-label="Clear search"
+            aria-label="${escapeHtml(e.clearSearch)}"
             data-search-clear
             hidden
           >
@@ -166,25 +193,25 @@ export function renderExplorePage({
           <kbd class="search-field__kbd" aria-hidden="true">/</kbd>
         </div>
 
-        <label class="sr-only" for="category-filter">Filter by category</label>
+        <label class="sr-only" for="category-filter">${escapeHtml(e.categoryLabel)}</label>
         <select
           id="category-filter"
           class="control-select"
           data-category-select
         >
-          <option value="">All Categories</option>
+          <option value="">${escapeHtml(e.allCategories)}</option>
           ${categoryOptions}
         </select>
       </section>
 
-      <section class="chip-row" aria-label="Tag filters">
+      <section class="chip-row" aria-label="${escapeHtml(e.tagFiltersLabel)}">
         <button class="chip" type="button" data-tag-chip="" aria-pressed="true">
-          All Recipes
+          ${escapeHtml(e.allRecipesChip)}
         </button>
         ${tagChips}
       </section>
 
-      <section class="results-toolbar" aria-label="Recipe list controls">
+      <section class="results-toolbar" aria-label="${escapeHtml(e.controlsLabel)}">
         <p class="results-toolbar__count tabular-nums" aria-live="polite" data-results-count>
           ${escapeHtml(countLabel)}
         </p>
@@ -196,47 +223,46 @@ export function renderExplorePage({
             data-toolbar-reset
             hidden
           >
-            Reset Filters
+            ${escapeHtml(e.resetFilters)}
           </button>
-          <label class="sr-only" for="sort-recipes">Sort recipes</label>
+          <label class="sr-only" for="sort-recipes">${escapeHtml(e.sortLabel)}</label>
           <select
             id="sort-recipes"
             class="control-select control-select--compact"
             data-sort-select
           >
-            <option value="relevance" disabled>Relevance</option>
-            <option value="newest" selected>Newest</option>
-            <option value="title-asc">Title A–Z</option>
-            <option value="quickest">Quickest</option>
+            <option value="relevance" disabled>${escapeHtml(e.sortRelevance)}</option>
+            <option value="newest" selected>${escapeHtml(e.sortNewest)}</option>
+            <option value="title-asc">${escapeHtml(e.sortTitleAsc)}</option>
+            <option value="quickest">${escapeHtml(e.sortQuickest)}</option>
           </select>
         </div>
       </section>
 
-      <section class="recipe-grid" aria-label="Recipe results" data-recipe-grid>
+      <section class="recipe-grid" aria-label="${escapeHtml(e.resultsLabel)}" data-recipe-grid>
 ${cardsHtml}
       </section>
 
       <section class="empty-state" data-empty-state hidden>
-        <h2 class="empty-state__title">No matching recipes</h2>
+        <h2 class="empty-state__title">${escapeHtml(e.emptyTitle)}</h2>
         <p class="empty-state__text" data-empty-query>
-          No recipes matched the selected filters.
+          ${escapeHtml(e.emptyDefault)}
         </p>
         <button class="btn-primary" type="button" data-reset-filters>
-          Clear search &amp; filters
+          ${escapeHtml(e.clearFiltersCta)}
         </button>
       </section>
 
       <script id="recipe-index-data" type="application/json">${safeEmbeddedJson}</script>
     </main>`;
 
-  const pageTitle = "Recipes by LBL — Explore";
-  const pageDescription =
-    "Personal collection of tested culinary recipes with instant search and filtering.";
+  const pageTitle = msg.explorePageTitle;
+  const pageDescription = msg.explorePageDescription;
   const leadRecipe = recipes[0] ?? null;
   const seoHtml = renderSeoHead({
     title: pageTitle,
     description: pageDescription,
-    canonicalUrl: toAbsoluteUrl(siteConfig.siteUrl, ""),
+    canonicalUrl: toAbsoluteUrl(siteConfig.siteUrl, pagePath),
     ogType: "website",
     imageUrl: leadRecipe
       ? toAbsoluteUrl(
@@ -248,10 +274,15 @@ ${cardsHtml}
     imageWidth: leadRecipe?.imageWidth ?? null,
     imageHeight: leadRecipe?.imageHeight ?? null,
     siteName: siteConfig.siteName,
+    lang,
+    alternates,
     jsonLd: buildExploreJsonLd({
       recipes,
       siteUrl: siteConfig.siteUrl,
       siteName: siteConfig.siteName,
+      lang,
+      pagePath,
+      recipeBasePath,
     }),
     googleSiteVerification: siteConfig.googleSiteVerification,
   });
@@ -259,7 +290,11 @@ ${cardsHtml}
   return renderLayout({
     title: pageTitle,
     description: pageDescription,
-    assetBase: "./",
+    assetBase,
+    homeHref,
+    lang,
+    alternateLangHref,
+    pageType: "explore",
     bodyHtml,
     scriptPath: "client/explore.js",
     navMode: "explore",

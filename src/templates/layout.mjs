@@ -1,4 +1,5 @@
 import { icons } from "./icons.mjs";
+import { formatMinutes as formatMinutesI18n, getMessages } from "../i18n/index.mjs";
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -9,16 +10,12 @@ export function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-export function formatMinutes(minutes) {
-  if (minutes === null || minutes === undefined) return null;
-  if (minutes === 0) return "0 min";
-  if (minutes < 60) return `${minutes} min`;
-  const hrs = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  return mins === 0 ? `${hrs} hr` : `${hrs} hr ${mins} min`;
+export function formatMinutes(minutes, lang = "en") {
+  return formatMinutesI18n(minutes, lang);
 }
 
-function renderConversionDialog() {
+function renderConversionDialog(msg) {
+  const c = msg.conversions;
   return `    <dialog
       id="conversion-dialog"
       class="conversion-dialog"
@@ -27,16 +24,16 @@ function renderConversionDialog() {
     >
       <div class="conversion-dialog__header">
         <div>
-          <p class="conversion-dialog__eyebrow">Kitchen Reference</p>
+          <p class="conversion-dialog__eyebrow">${escapeHtml(c.eyebrow)}</p>
           <h1 id="conversion-dialog-title" class="conversion-dialog__title">
-            Measurement Conversion Guide
+            ${escapeHtml(c.title)}
           </h1>
         </div>
         <form method="dialog">
           <button
             class="btn-icon"
             type="submit"
-            aria-label="Close conversion guide"
+            aria-label="${escapeHtml(c.closeAria)}"
           >
             ${icons.close}
           </button>
@@ -45,10 +42,10 @@ function renderConversionDialog() {
 
       <div class="conversion-dialog__body">
         <section class="conv-calc" aria-labelledby="conv-calc-heading">
-          <h2 id="conv-calc-heading" class="conv-section__title">Quick Converter</h2>
+          <h2 id="conv-calc-heading" class="conv-section__title">${escapeHtml(c.quickConverter)}</h2>
           <div class="conv-calc__grid">
             <label class="conv-field" for="conv-amount">
-              <span class="conv-field__label">Amount</span>
+              <span class="conv-field__label">${escapeHtml(c.amount)}</span>
               <input
                 id="conv-amount"
                 name="conv_amount"
@@ -62,7 +59,7 @@ function renderConversionDialog() {
               />
             </label>
             <label class="conv-field" for="conv-unit">
-              <span class="conv-field__label">Unit</span>
+              <span class="conv-field__label">${escapeHtml(c.unit)}</span>
               <select
                 id="conv-unit"
                 name="conv_unit"
@@ -71,7 +68,7 @@ function renderConversionDialog() {
               ></select>
             </label>
             <label class="conv-field conv-field--wide" for="conv-ingredient">
-              <span class="conv-field__label">Ingredient</span>
+              <span class="conv-field__label">${escapeHtml(c.ingredient)}</span>
               <select
                 id="conv-ingredient"
                 name="conv_ingredient"
@@ -82,19 +79,19 @@ function renderConversionDialog() {
           </div>
           <div class="conv-calc__output" aria-live="polite">
             <span class="conv-calc__value tabular-nums" data-conv-result>125 g</span>
-            <span class="conv-calc__note" data-conv-rounded>Exact kitchen weight</span>
+            <span class="conv-calc__note" data-conv-rounded>${escapeHtml(c.exactWeight)}</span>
           </div>
         </section>
 
         <section class="conv-section" aria-labelledby="conv-chart-heading">
           <div class="conv-section__head">
-            <h2 id="conv-chart-heading" class="conv-section__title">Common Ingredients (per 1 cup)</h2>
-            <label class="sr-only" for="conv-filter">Filter ingredients</label>
+            <h2 id="conv-chart-heading" class="conv-section__title">${escapeHtml(c.commonIngredients)}</h2>
+            <label class="sr-only" for="conv-filter">${escapeHtml(c.filterLabel)}</label>
             <input
               id="conv-filter"
               type="search"
               class="conv-filter__input"
-              placeholder="Filter ingredients…"
+              placeholder="${escapeHtml(c.filterPlaceholder)}"
               autocomplete="off"
               data-conv-filter
             />
@@ -103,15 +100,15 @@ function renderConversionDialog() {
         </section>
 
         <section class="conv-section" aria-labelledby="conv-volume-heading">
-          <h2 id="conv-volume-heading" class="conv-section__title">Volume Ratios</h2>
+          <h2 id="conv-volume-heading" class="conv-section__title">${escapeHtml(c.volumeRatios)}</h2>
           <div class="conv-table-wrap">
             <table class="conv-table tabular-nums">
               <thead>
                 <tr>
-                  <th scope="col">Measure</th>
-                  <th scope="col">Tablespoons</th>
-                  <th scope="col">Teaspoons</th>
-                  <th scope="col">Metric</th>
+                  <th scope="col">${escapeHtml(c.colMeasure)}</th>
+                  <th scope="col">${escapeHtml(c.colTablespoons)}</th>
+                  <th scope="col">${escapeHtml(c.colTeaspoons)}</th>
+                  <th scope="col">${escapeHtml(c.colMetric)}</th>
                 </tr>
               </thead>
               <tbody data-conv-volume-body></tbody>
@@ -120,7 +117,7 @@ function renderConversionDialog() {
         </section>
 
         <section class="conv-section" aria-labelledby="conv-tips-heading">
-          <h2 id="conv-tips-heading" class="conv-section__title">Kitchen Tips</h2>
+          <h2 id="conv-tips-heading" class="conv-section__title">${escapeHtml(c.kitchenTips)}</h2>
           <ul class="conv-tips" data-conv-tips></ul>
         </section>
       </div>
@@ -131,6 +128,10 @@ export function renderLayout({
   title,
   description,
   assetBase,
+  homeHref = assetBase,
+  lang = "en",
+  alternateLangHref = null,
+  pageType = "explore",
   bodyHtml,
   scriptPath,
   navMode = "explore",
@@ -138,17 +139,33 @@ export function renderLayout({
   seoHtml = "",
   gaMeasurementId = "",
 }) {
+  const msg = getMessages(lang);
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
-  const homeHref = assetBase;
   const hasAnalytics = Boolean(gaMeasurementId);
+  const targetLang = lang === "ro" ? "en" : "ro";
+
+  const langSwitcherHtml = alternateLangHref
+    ? `<a
+            class="site-nav__lang"
+            href="${escapeHtml(alternateLangHref)}"
+            hreflang="${targetLang}"
+            lang="${targetLang}"
+            aria-label="${escapeHtml(msg.nav.switchLangAria)}"
+            data-lang-switch
+            data-from-lang="${escapeHtml(lang)}"
+            data-to-lang="${targetLang}"
+            data-page-type="${escapeHtml(pageType)}"
+          >${escapeHtml(msg.nav.switchLangCode)}</a>
+          `
+    : "";
 
   const navRight =
     navMode === "explore" && totalRecipes !== null
-      ? `<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>Conversions</span></button>
-          <span class="site-nav__badge tabular-nums">${totalRecipes} ${totalRecipes === 1 ? "recipe" : "recipes"}</span>`
-      : `<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>Conversions</span></button>
-          <a class="site-nav__link" href="${homeHref}">${icons.arrowLeft}<span>All Recipes</span></a>`;
+      ? `${langSwitcherHtml}<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>${escapeHtml(msg.nav.conversions)}</span></button>
+          <span class="site-nav__badge tabular-nums">${escapeHtml(msg.nav.recipeCount(totalRecipes))}</span>`
+      : `${langSwitcherHtml}<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>${escapeHtml(msg.nav.conversions)}</span></button>
+          <a class="site-nav__link" href="${escapeHtml(homeHref)}">${icons.arrowLeft}<span class="site-nav__link-full">${escapeHtml(msg.nav.allRecipes)}</span><span class="site-nav__link-short">${escapeHtml(msg.nav.allRecipesShort)}</span></a>`;
 
   const scriptTag = scriptPath
     ? `\n    <script type="module" src="${assetBase}${scriptPath}"></script>`
@@ -160,36 +177,36 @@ export function renderLayout({
     : "";
 
   const privacyButton = hasAnalytics
-    ? `\n          <button type="button" class="site-footer__btn" data-consent-open>Privacy</button>`
+    ? `\n          <button type="button" class="site-footer__btn" data-consent-open>${escapeHtml(msg.nav.privacy)}</button>`
     : "";
 
   const footerActions = `<div class="site-footer__actions">
-          <button type="button" class="site-footer__btn" data-open-conversions="footer">Conversions</button>${privacyButton}
-          <a href="${homeHref}">All Recipes</a>
+          <button type="button" class="site-footer__btn" data-open-conversions="footer">${escapeHtml(msg.nav.conversions)}</button>${privacyButton}
+          <a href="${escapeHtml(homeHref)}">${escapeHtml(msg.nav.allRecipes)}</a>
         </div>`;
 
   const consentBanner = hasAnalytics
     ? `\n    <aside
       class="consent-banner"
       role="region"
-      aria-label="Analytics preferences"
+      aria-label="${escapeHtml(msg.consent.ariaLabel)}"
       data-consent-banner
       hidden
     >
       <div class="consent-banner__inner">
         <p class="consent-banner__text">
-          We use Google Analytics to see which recipes are visited and searched. No ads or cross-site tracking.
+          ${escapeHtml(msg.consent.text)}
         </p>
         <div class="consent-banner__actions">
-          <button type="button" class="btn-ghost" data-consent-decline>Decline</button>
-          <button type="button" class="btn-primary" data-consent-accept>Accept</button>
+          <button type="button" class="btn-ghost" data-consent-decline>${escapeHtml(msg.consent.decline)}</button>
+          <button type="button" class="btn-primary" data-consent-accept>${escapeHtml(msg.consent.accept)}</button>
         </div>
       </div>
     </aside>`
     : "";
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(lang)}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -208,11 +225,11 @@ export function renderLayout({
   <body${bodyAttrs}>
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="site-brand" href="${homeHref}">
+        <a class="site-brand" href="${escapeHtml(homeHref)}">
           <span class="site-brand__mark">${icons.lblLogo}</span>
-          <span class="sr-only">Recipes by LBL</span>
+          <span class="sr-only">${escapeHtml(msg.brandName)}</span>
         </a>
-        <nav class="site-nav" aria-label="Main navigation">
+        <nav class="site-nav" aria-label="${escapeHtml(msg.nav.mainLabel)}">
           ${navRight}
         </nav>
       </div>
@@ -220,11 +237,11 @@ export function renderLayout({
 ${bodyHtml}
     <footer class="site-footer">
       <div class="site-footer__inner">
-        <p>&copy; 2026 Recipes by LBL</p>
+        <p>&copy; 2026 ${escapeHtml(msg.brandName)}</p>
         ${footerActions}
       </div>
     </footer>
-${renderConversionDialog()}${consentBanner}${scriptTag}
+${renderConversionDialog(msg)}${consentBanner}${scriptTag}
   </body>
 </html>
 `;
