@@ -35,11 +35,11 @@ function requireNonEmpty(value, fieldName) {
 
 function parseStepLine(line) {
   const trimmed = line.trim();
-  const colonIdx = trimmed.indexOf(":");
-  if (colonIdx > 0 && colonIdx <= 40) {
-    const title = trimmed.slice(0, colonIdx).trim();
-    const instruction = trimmed.slice(colonIdx + 1).trim();
-    if (title && instruction) {
+  const match = trimmed.match(/^([^:\d][^:]{0,39}):\s+(.+)$/);
+  if (match) {
+    const title = match[1].trim();
+    const instruction = match[2].trim();
+    if (title && instruction && !/\d$/.test(title)) {
       return { title, instruction };
     }
   }

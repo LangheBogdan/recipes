@@ -140,3 +140,45 @@ test("rejects duplicate slug, missing image, empty ingredients/steps, and invali
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("parseStepLine preserves ratios and clock times without misparsing them as step titles", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "recipes.sqlite");
+    const seedPath = path.join(dir, "seed.sql");
+    const imagesDir = path.join(ROOT_DIR, "images");
+
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const created = createRecipeFromInput(
+      {
+        title: "Honey Vinegar Glaze",
+        summary: "Tangy glaze.",
+        description: "Simple pantry glaze.",
+        category: "Sauces",
+        imagePath: "pancakes_in_skillet_and_plate.webp",
+        imageAlt: "Glaze",
+        ingredients: ["Honey", "Vinegar"],
+        steps: [
+          "Mix in a 1:2 ratio of honey to vinegar.",
+          "Rest until 12:30 before baking.",
+          "Simmer Slowly: Reduce for 5 minutes until glossy.",
+        ],
+        tags: [],
+      },
+      { dbPath, seedPath, imagesDir, rebuild: false },
+    );
+
+    assert.deepEqual(created.steps, [
+      { title: null, instruction: "Mix in a 1:2 ratio of honey to vinegar." },
+      { title: null, instruction: "Rest until 12:30 before baking." },
+      { title: "Simmer Slowly", instruction: "Reduce for 5 minutes until glossy." },
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
