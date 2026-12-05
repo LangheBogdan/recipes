@@ -27,6 +27,7 @@ export function buildSite({
   outDir = path.join(ROOT_DIR, "dist"),
   imagesDir = path.join(ROOT_DIR, "images"),
   srcDir = path.join(ROOT_DIR, "src"),
+  publicDir = path.join(ROOT_DIR, "public"),
   siteConfig = getSiteConfig(),
 } = {}) {
   const db = openDb(dbPath);
@@ -120,6 +121,9 @@ export function buildSite({
     recursive: true,
   });
   cpSync(imagesDir, path.join(outDir, "images"), { recursive: true });
+  if (publicDir && existsSync(publicDir)) {
+    cpSync(publicDir, outDir, { recursive: true });
+  }
   writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
 
   return { recipeCount: recipes.length, pages };

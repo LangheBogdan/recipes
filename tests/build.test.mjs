@@ -62,6 +62,7 @@ test("buildSite generates complete static dist/ with valid search-index.json and
     assert.ok(existsSync(path.join(outDir, "client", "search-core.mjs")));
     assert.ok(existsSync(path.join(outDir, "client", "explore.js")));
     assert.ok(existsSync(path.join(outDir, "client", "recipe.js")));
+    assert.ok(existsSync(path.join(outDir, "google632d87e6f444d7a9.html")));
 
     const recipePages = readdirSync(path.join(outDir, "recipes")).sort();
     const expectedPages = recipes.map((r) => `${r.slug}.html`).sort();
@@ -90,7 +91,9 @@ test("no generated HTML contains root-absolute URLs and all local href/src targe
     const outDir = path.join(dir, "dist");
     const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
 
-    const htmlFiles = collectHtmlFiles(outDir);
+    const htmlFiles = collectHtmlFiles(outDir).filter(
+      (file) => !/^google[a-f0-9]+\.html$/i.test(path.basename(file)),
+    );
     assert.equal(htmlFiles.length, result.recipeCount + 1);
 
     const attrRe = /\b(?:href|src)="([^"]+)"/g;
