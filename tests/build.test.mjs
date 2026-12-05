@@ -62,6 +62,7 @@ test("buildSite generates complete static dist/ with valid search-index.json and
     assert.ok(existsSync(path.join(outDir, "client", "search-core.mjs")));
     assert.ok(existsSync(path.join(outDir, "client", "explore.js")));
     assert.ok(existsSync(path.join(outDir, "client", "recipe.js")));
+    assert.ok(existsSync(path.join(outDir, "favicon.svg")));
     assert.ok(existsSync(path.join(outDir, "google632d87e6f444d7a9.html")));
 
     const recipePages = readdirSync(path.join(outDir, "recipes")).sort();
