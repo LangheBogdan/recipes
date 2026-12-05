@@ -12,6 +12,7 @@ import {
   buildRecipeJsonLd,
   formatIsoDuration,
   renderRobotsTxt,
+  renderSeoHead,
   renderSitemapXml,
   serializeJsonLd,
 } from "../src/templates/seo.mjs";
@@ -158,4 +159,126 @@ test("buildSite writes SEO files and conditionally renders GA4 consent markup on
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("renderSeoHead emits bidirectional hreflang and og:locale tags for RO and EN pages", () => {
+  const alternates = {
+    en: "https://example.com/recipes/recipes/scovergi.html",
+    ro: "https://example.com/recipes/ro/retete/scovergi-de-post.html",
+    xDefault: "https://example.com/recipes/recipes/scovergi.html",
+  };
+
+  const roHead = renderSeoHead({
+    title: "Scovergi de post — Recipes by LBL",
+    description: "Gogoși tradiționale de post.",
+    canonicalUrl: alternates.ro,
+    lang: "ro",
+    alternates,
+  });
+
+  assert.ok(roHead.includes(`<link rel="alternate" hreflang="en" href="${alternates.en}" />`));
+  assert.ok(roHead.includes(`<link rel="alternate" hreflang="ro" href="${alternates.ro}" />`));
+  assert.ok(roHead.includes(`<link rel="alternate" hreflang="x-default" href="${alternates.xDefault}" />`));
+  assert.ok(roHead.includes('<meta property="og:locale" content="ro_RO" />'));
+  assert.ok(roHead.includes('<meta property="og:locale:alternate" content="en_US" />'));
+
+  const enNoAltHead = renderSeoHead({
+    title: "Solo Recipe — Recipes by LBL",
+    description: "EN only.",
+    canonicalUrl: "https://example.com/recipes/recipes/solo.html",
+    lang: "en",
+  });
+  assert.ok(!enNoAltHead.includes('hreflang="ro"'));
+  assert.ok(enNoAltHead.includes('<meta property="og:locale" content="en_US" />'));
+  assert.ok(!enNoAltHead.includes('og:locale:alternate'));
+});
+
+test("buildRecipeJsonLd and buildExploreJsonLd include inLanguage, unified brand name, and RO grams ingredients", () => {
+  const siteUrl = "https://example.com/recipes/";
+  const roExplore = buildExploreJsonLd({
+    recipes: [{ slug: "scovergi-de-post", title: "Scovergi de post" }],
+    siteUrl,
+    siteName: "Recipes by LBL",
+    lang: "ro",
+    pagePath: "ro/",
+    recipeBasePath: "ro/retete/",
+  });
+  assert.equal(roExplore["@graph"][0].inLanguage, "ro");
+  assert.equal(roExplore["@graph"][0].name, "Recipes by LBL");
+  assert.equal(
+    roExplore["@graph"][0].potentialAction.target.urlTemplate,
+    "https://example.com/recipes/ro/?q={search_term_string}",
+  );
+  assert.equal(roExplore["@graph"][1].name, "Catalog Recipes by LBL");
+  assert.equal(
+    roExplore["@graph"][1].itemListElement[0].url,
+    "https://example.com/recipes/ro/retete/scovergi-de-post.html",
+  );
+
+  const roRecipe = buildRecipeJsonLd({
+    siteUrl,
+    siteName: "Recipes by LBL",
+    lang: "ro",
+    recipePath: "ro/retete/scovergi-de-post.html",
+    defaultUnit: "grams",
+    recipe: {
+      slug: "scovergi-de-post",
+      title: "Scovergi de post",
+      summary: "Aluat pufos de post.",
+      description: "Rețetă tradițională.",
+      category: "Deserturi",
+      cuisine: "Românească",
+      servings: "12 bucăți",
+      imagePath: "scovergi-vegan-romanian-doughnuts.webp",
+      ingredients: ["4 căni făină"],
+      ingredientItems: [{ text: "4 căni făină", grams: "500 g făină albă" }],
+      steps: [{ title: "Frământă", instruction: "Frământă bine." }],
+      tags: [{ slug: "de-post", name: "De post" }],
+    },
+  });
+  assert.equal(roRecipe.inLanguage, "ro");
+  assert.equal(roRecipe.author.name, "Recipes by LBL");
+  assert.equal(roRecipe.url, "https://example.com/recipes/ro/retete/scovergi-de-post.html");
+  assert.deepEqual(roRecipe.recipeIngredient, ["500 g făină albă"]);
+});
+
+test("renderSitemapXml emits xhtml namespace and alternate hreflang links for bilingual URL pairs", () => {
+  const xml = renderSitemapXml({
+    entries: [
+      {
+        loc: "https://example.com/recipes/",
+        lastmod: "2026-12-05",
+        changefreq: "weekly",
+        priority: "1.0",
+        alternates: {
+          en: "https://example.com/recipes/",
+          ro: "https://example.com/recipes/ro/",
+          xDefault: "https://example.com/recipes/",
+        },
+      },
+      {
+        loc: "https://example.com/recipes/ro/",
+        lastmod: "2026-12-05",
+        changefreq: "weekly",
+        priority: "1.0",
+        alternates: {
+          en: "https://example.com/recipes/",
+          ro: "https://example.com/recipes/ro/",
+          xDefault: "https://example.com/recipes/",
+        },
+      },
+    ],
+  });
+
+  assert.ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
+  assert.ok(
+    xml.includes(
+      '<xhtml:link rel="alternate" hreflang="ro" href="https://example.com/recipes/ro/" />',
+    ),
+  );
+  assert.ok(
+    xml.includes(
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://example.com/recipes/" />',
+    ),
+  );
 });

@@ -1,4 +1,5 @@
 import { escapeHtml } from "./layout.mjs";
+import { getMessages } from "../i18n/index.mjs";
 
 export function toAbsoluteUrl(siteUrl, relativePath = "") {
   const base = siteUrl.endsWith("/") ? siteUrl : `${siteUrl}/`;
@@ -29,15 +30,28 @@ export function serializeJsonLd(data) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-export function buildExploreJsonLd({ recipes, siteUrl, siteName }) {
-  const homeUrl = toAbsoluteUrl(siteUrl, "");
+export function buildExploreJsonLd({
+  recipes,
+  siteUrl,
+  siteName,
+  lang = "en",
+  pagePath = "",
+  recipeBasePath = "recipes/",
+}) {
+  const msg = getMessages(lang);
+  const homeUrl = toAbsoluteUrl(siteUrl, pagePath);
+  const cleanRecipeBase = recipeBasePath.endsWith("/")
+    ? recipeBasePath
+    : `${recipeBasePath}/`;
+
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebSite",
         "@id": `${homeUrl}#website`,
-        name: siteName,
+        inLanguage: lang,
+        name: siteName || msg.brandName,
         url: homeUrl,
         potentialAction: {
           "@type": "SearchAction",
@@ -51,7 +65,8 @@ export function buildExploreJsonLd({ recipes, siteUrl, siteName }) {
       {
         "@type": "ItemList",
         "@id": `${homeUrl}#recipes`,
-        name: `${siteName} Catalog`,
+        inLanguage: lang,
+        name: lang === "en" && siteName ? `${siteName} Catalog` : msg.catalogName,
         numberOfItems: recipes.length,
         itemListElement: recipes.map((recipe, index) => ({
           "@type": "ListItem",
@@ -59,7 +74,7 @@ export function buildExploreJsonLd({ recipes, siteUrl, siteName }) {
           name: recipe.title,
           url: toAbsoluteUrl(
             siteUrl,
-            `recipes/${encodeURIComponent(recipe.slug)}.html`,
+            `${cleanRecipeBase}${encodeURIComponent(recipe.slug)}.html`,
           ),
         })),
       },
@@ -67,11 +82,17 @@ export function buildExploreJsonLd({ recipes, siteUrl, siteName }) {
   };
 }
 
-export function buildRecipeJsonLd({ recipe, siteUrl, siteName }) {
-  const recipeUrl = toAbsoluteUrl(
-    siteUrl,
-    `recipes/${encodeURIComponent(recipe.slug)}.html`,
-  );
+export function buildRecipeJsonLd({
+  recipe,
+  siteUrl,
+  siteName,
+  lang = "en",
+  recipePath = null,
+  defaultUnit = "original",
+}) {
+  const relPath =
+    recipePath ?? `recipes/${encodeURIComponent(recipe.slug)}.html`;
+  const recipeUrl = toAbsoluteUrl(siteUrl, relPath);
   const imageUrl = toAbsoluteUrl(
     siteUrl,
     `images/${encodeURIComponent(recipe.imagePath)}`,
@@ -80,6 +101,7 @@ export function buildRecipeJsonLd({ recipe, siteUrl, siteName }) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "Recipe",
+    inLanguage: lang,
     name: recipe.title,
     description: recipe.description || recipe.summary,
     url: recipeUrl,
@@ -120,7 +142,15 @@ export function buildRecipeJsonLd({ recipe, siteUrl, siteName }) {
     };
   }
 
-  if (Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0) {
+  if (
+    defaultUnit === "grams" &&
+    Array.isArray(recipe.ingredientItems) &&
+    recipe.ingredientItems.length > 0
+  ) {
+    schema.recipeIngredient = recipe.ingredientItems.map(
+      (item) => item.grams || item.text,
+    );
+  } else if (Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0) {
     schema.recipeIngredient = recipe.ingredients;
   }
 
@@ -153,11 +183,32 @@ export function renderSeoHead({
   siteName = "Recipes by LBL",
   jsonLd = null,
   googleSiteVerification = "",
+  lang = "en",
+  alternates = null,
 }) {
+  const msg = getMessages(lang);
   const tags = [
     `<meta name="referrer" content="strict-origin-when-cross-origin" />`,
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
   ];
+
+  if (alternates) {
+    if (alternates.en) {
+      tags.push(
+        `<link rel="alternate" hreflang="en" href="${escapeHtml(alternates.en)}" />`,
+      );
+    }
+    if (alternates.ro) {
+      tags.push(
+        `<link rel="alternate" hreflang="ro" href="${escapeHtml(alternates.ro)}" />`,
+      );
+    }
+    if (alternates.xDefault) {
+      tags.push(
+        `<link rel="alternate" hreflang="x-default" href="${escapeHtml(alternates.xDefault)}" />`,
+      );
+    }
+  }
 
   if (googleSiteVerification) {
     tags.push(
@@ -167,6 +218,14 @@ export function renderSeoHead({
 
   tags.push(
     `<meta property="og:site_name" content="${escapeHtml(siteName)}" />`,
+    `<meta property="og:locale" content="${escapeHtml(msg.ogLocale)}" />`,
+  );
+  if (alternates && ((lang === "en" && alternates.ro) || (lang === "ro" && alternates.en))) {
+    tags.push(
+      `<meta property="og:locale:alternate" content="${escapeHtml(msg.ogLocaleAlternate)}" />`,
+    );
+  }
+  tags.push(
     `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
     `<meta property="og:title" content="${escapeHtml(title)}" />`,
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
@@ -227,32 +286,60 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
-export function renderSitemapXml({ recipes, siteUrl }) {
-  const homeUrl = toAbsoluteUrl(siteUrl, "");
-  const dates = recipes.map((r) => toIsoDate(r.createdAt)).filter(Boolean).sort();
-  const latestDate = dates.length > 0 ? dates[dates.length - 1] : null;
+export function renderSitemapXml({ entries = null, recipes = [], siteUrl = "" }) {
+  let resolvedEntries = entries;
+  if (!resolvedEntries) {
+    const homeUrl = toAbsoluteUrl(siteUrl, "");
+    const dates = recipes
+      .map((r) => toIsoDate(r.createdAt))
+      .filter(Boolean)
+      .sort();
+    const latestDate = dates.length > 0 ? dates[dates.length - 1] : null;
 
-  const entries = [
-    {
-      loc: homeUrl,
-      lastmod: latestDate,
-      changefreq: "weekly",
-      priority: "1.0",
-    },
-    ...recipes.map((recipe) => ({
-      loc: toAbsoluteUrl(
-        siteUrl,
-        `recipes/${encodeURIComponent(recipe.slug)}.html`,
-      ),
-      lastmod: toIsoDate(recipe.createdAt),
-      changefreq: "monthly",
-      priority: "0.8",
-    })),
-  ];
+    resolvedEntries = [
+      {
+        loc: homeUrl,
+        lastmod: latestDate,
+        changefreq: "weekly",
+        priority: "1.0",
+      },
+      ...recipes.map((recipe) => ({
+        loc: toAbsoluteUrl(
+          siteUrl,
+          `recipes/${encodeURIComponent(recipe.slug)}.html`,
+        ),
+        lastmod: toIsoDate(recipe.createdAt),
+        changefreq: "monthly",
+        priority: "0.8",
+      })),
+    ];
+  }
 
-  const urlsXml = entries
+  const hasAlternates = resolvedEntries.some((entry) => Boolean(entry.alternates));
+  const urlsetAttrs = hasAlternates
+    ? 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"'
+    : 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+
+  const urlsXml = resolvedEntries
     .map((entry) => {
       const lines = [`  <url>`, `    <loc>${escapeXml(entry.loc)}</loc>`];
+      if (entry.alternates) {
+        if (entry.alternates.en) {
+          lines.push(
+            `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(entry.alternates.en)}" />`,
+          );
+        }
+        if (entry.alternates.ro) {
+          lines.push(
+            `    <xhtml:link rel="alternate" hreflang="ro" href="${escapeXml(entry.alternates.ro)}" />`,
+          );
+        }
+        if (entry.alternates.xDefault) {
+          lines.push(
+            `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(entry.alternates.xDefault)}" />`,
+          );
+        }
+      }
       if (entry.lastmod) {
         lines.push(`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`);
       }
@@ -265,7 +352,7 @@ export function renderSitemapXml({ recipes, siteUrl }) {
     })
     .join("\n");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlsXml}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${urlsetAttrs}>\n${urlsXml}\n</urlset>\n`;
 }
 
 export function renderRobotsTxt({ siteUrl }) {
