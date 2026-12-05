@@ -195,6 +195,8 @@ test("escapes HTML entities safely and omits null optional specs without renderi
 
     const indexHtml = readFileSync(path.join(outDir, "index.html"), "utf8");
     assert.ok(!indexHtml.includes("<script>alert(1)</script>"));
+    assert.ok(indexHtml.includes("site-brand__logo"));
+    assert.ok(indexHtml.includes("Recipes by LBL"));
     assert.ok(indexHtml.includes('id="conversion-dialog"'));
     assert.ok(indexHtml.includes('closedby="any"'));
     assert.ok(indexHtml.includes("5 variations"));

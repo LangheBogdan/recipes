@@ -213,6 +213,7 @@ export function renderLayout({
     <header class="site-header">
       <div class="site-header__inner">
         <a class="site-brand" href="${homeHref}">
+          <span class="site-brand__mark">${icons.lblLogo}</span>
           <span class="site-brand__icon">${icons.skillet}</span>
           <span class="site-brand__name">Recipes by LBL</span>
         </a>
