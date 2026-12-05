@@ -17,6 +17,7 @@ import {
   getAllRecipes,
   openDb,
   insertRecipe,
+  upsertRecipeTranslation,
 } from "../scripts/db.mjs";
 import { seedDatabase } from "../scripts/db-seed.mjs";
 import { buildSite } from "../scripts/build.mjs";
@@ -95,7 +96,7 @@ test("no generated HTML contains root-absolute URLs and all local href/src targe
     const htmlFiles = collectHtmlFiles(outDir).filter(
       (file) => !/^google[a-f0-9]+\.html$/i.test(path.basename(file)),
     );
-    assert.equal(htmlFiles.length, result.recipeCount + 1);
+    assert.equal(htmlFiles.length, result.recipeCount + 1 + result.roRecipeCount + 1);
 
     const attrRe = /\b(?:href|src)="([^"]+)"/g;
     for (const file of htmlFiles) {
@@ -262,6 +263,123 @@ test("buildSite throws a descriptive error if a recipe references a missing imag
     assert.throws(
       () => buildSite({ dbPath, outDir }),
       /does_not_exist\.webp/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("buildSite generates full Romanian edition under dist/ro/ with localized slugs, Grame (g) default, hreflang, and multilingual sitemap", () => {
+  const dir = makeTempDir();
+  try {
+    const outDir = path.join(dir, "dist");
+    const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
+
+    assert.equal(result.roRecipeCount, result.recipeCount);
+    assert.equal(result.roRecipeCount, 27);
+    assert.ok(existsSync(path.join(outDir, "ro", "index.html")));
+    assert.ok(existsSync(path.join(outDir, "ro", "search-index.json")));
+
+    const roPages = readdirSync(path.join(outDir, "ro", "retete"));
+    assert.equal(roPages.length, 27);
+    assert.ok(roPages.includes("scovergi-de-post.html"));
+    assert.ok(roPages.includes("gogosi-pufoase-cu-lapte-oua-si-lamaie.html"));
+
+    const roExplore = readFileSync(path.join(outDir, "ro", "index.html"), "utf8");
+    assert.ok(roExplore.includes('<html lang="ro">'));
+    assert.ok(roExplore.includes("Recipes by LBL — Explorează rețete"));
+    assert.ok(roExplore.includes('href="../favicon.svg"'));
+    assert.ok(roExplore.includes('hreflang="en"'));
+    assert.ok(roExplore.includes('hreflang="ro"'));
+    assert.ok(roExplore.includes('hreflang="x-default"'));
+    assert.ok(roExplore.includes("data-lang-switch"));
+
+    const roScovergi = readFileSync(
+      path.join(outDir, "ro", "retete", "scovergi-de-post.html"),
+      "utf8",
+    );
+    assert.ok(roScovergi.includes('<html lang="ro">'));
+    assert.ok(roScovergi.includes('data-default-unit="grams"'));
+    assert.ok(roScovergi.includes('data-unit-toggle="grams"'));
+    assert.match(roScovergi, /data-unit-toggle="grams"[\s\S]{0,60}aria-pressed="true"/);
+    assert.ok(roScovergi.includes("../../images/scovergi-vegan-romanian-doughnuts.webp"));
+    assert.ok(roScovergi.includes("../../recipes/scovergi-vegan-romanian-doughnuts.html"));
+    assert.ok(roScovergi.includes("Recipes by LBL"));
+
+    const enScovergi = readFileSync(
+      path.join(outDir, "recipes", "scovergi-vegan-romanian-doughnuts.html"),
+      "utf8",
+    );
+    assert.ok(enScovergi.includes("../ro/retete/scovergi-de-post.html"));
+    assert.ok(enScovergi.includes('data-default-unit="original"'));
+
+    const sitemap = readFileSync(path.join(outDir, "sitemap.xml"), "utf8");
+    assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
+    assert.ok(sitemap.includes("/ro/retete/scovergi-de-post.html"));
+    assert.ok(sitemap.includes("/recipes/scovergi-vegan-romanian-doughnuts.html"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("buildSite omits untranslated new EN recipe from /ro/ and throws on partial child translations", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "partial-build.sqlite");
+    const outDir = path.join(dir, "dist");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db = openDb(dbPath);
+    let inserted;
+    try {
+      inserted = insertRecipe(db, {
+        slug: "english-only-toast",
+        title: "English Only Toast",
+        summary: "Simple toast.",
+        description: "Toast bread.",
+        category: "Breakfast",
+        imagePath: "pancakes_in_skillet_and_plate.webp",
+        imageAlt: "Toast",
+        ingredients: [{ text: "2 slices bread", grams: "60 g bread" }],
+        steps: [{ title: null, instruction: "Toast." }],
+        tags: ["Quick & Easy"],
+      });
+    } finally {
+      db.close();
+    }
+
+    const res = buildSite({ dbPath, outDir });
+    assert.equal(res.recipeCount, 28);
+    assert.equal(res.roRecipeCount, 27);
+    const enHtml = readFileSync(
+      path.join(outDir, "recipes", "english-only-toast.html"),
+      "utf8",
+    );
+    assert.ok(!enHtml.includes('hreflang="ro"'));
+    assert.ok(!enHtml.includes("data-lang-switch"));
+
+    // Now add partial RO translation (recipe_translations without ingredient_translations)
+    const db2 = openDb(dbPath);
+    try {
+      upsertRecipeTranslation(db2, inserted.id, "ro", {
+        slug: "paine-prajita-partial",
+        title: "Pâine prăjită",
+        summary: "Pâine simplă.",
+        description: "Prăjește pâinea.",
+        category: "Mic dejun",
+        imageAlt: "Pâine",
+      });
+    } finally {
+      db2.close();
+    }
+
+    assert.throws(
+      () => buildSite({ dbPath, outDir }),
+      /missing ro ingredient translation/i,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

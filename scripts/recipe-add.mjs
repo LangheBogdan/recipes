@@ -12,6 +12,7 @@ import {
   insertRecipe,
   openDb,
   slugify,
+  upsertRecipeTranslation,
 } from "./db.mjs";
 import { dumpDatabase } from "./db-dump.mjs";
 import { buildSite } from "./build.mjs";
@@ -156,6 +157,14 @@ export function createRecipeFromInput(
       steps,
       tags,
     });
+
+    if (input.translations && typeof input.translations === "object") {
+      for (const [lang, trInput] of Object.entries(input.translations)) {
+        if (lang && lang !== "en" && trInput) {
+          upsertRecipeTranslation(db, created.id, lang, trInput);
+        }
+      }
+    }
 
     if (seedPath) {
       dumpDatabase(db, seedPath);
