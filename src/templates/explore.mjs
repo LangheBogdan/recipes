@@ -7,10 +7,13 @@ import {
 } from "./seo.mjs";
 import { getSiteConfig } from "../site-config.mjs";
 
-function renderRecipeCard(recipe, index) {
+function renderRecipeCard(recipe, index, variantGroupCounts) {
   const href = `./recipes/${encodeURIComponent(recipe.slug)}.html`;
   const imgSrc = `./images/${encodeURIComponent(recipe.imagePath)}`;
   const timeText = formatMinutes(recipe.totalMinutes);
+  const groupCount = recipe.variantGroup
+    ? variantGroupCounts.get(recipe.variantGroup) ?? 0
+    : 0;
 
   const imgAttrs =
     index === 0
@@ -32,9 +35,14 @@ function renderRecipeCard(recipe, index) {
   }
   if (recipe.calories !== null && recipe.calories !== undefined) {
     metaItems.push(
-      `<span class="recipe-card__meta-item">${escapeHtml(recipe.calories)} kcal</span>`,
+      `<span class="recipe-card__meta-item">${escapeHtml(recipe.calories)} kcal/100g</span>`,
     );
   }
+
+  const variantBadge =
+    groupCount > 1
+      ? `<span class="recipe-card__variant-badge tabular-nums">${icons.layers}<span>${groupCount} variations</span></span>`
+      : "";
 
   const tagsHtml =
     recipe.tags.length > 0
@@ -55,6 +63,7 @@ function renderRecipeCard(recipe, index) {
                 ${imgAttrs}
               />
               <span class="recipe-card__badge">${escapeHtml(recipe.category)}</span>
+              ${variantBadge}
             </div>
             <div class="recipe-card__body">
               <header>
@@ -110,8 +119,18 @@ export function renderExplorePage({
     )
     .join("\n          ");
 
+  const variantGroupCounts = new Map();
+  for (const recipe of recipes) {
+    if (recipe.variantGroup) {
+      variantGroupCounts.set(
+        recipe.variantGroup,
+        (variantGroupCounts.get(recipe.variantGroup) ?? 0) + 1,
+      );
+    }
+  }
+
   const cardsHtml = recipes
-    .map((recipe, index) => renderRecipeCard(recipe, index))
+    .map((recipe, index) => renderRecipeCard(recipe, index, variantGroupCounts))
     .join("\n");
 
   const bodyHtml = `    <main class="page-main page-main--explore">

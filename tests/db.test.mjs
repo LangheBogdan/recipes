@@ -13,6 +13,7 @@ import {
   getRecipeBySlug,
   getAllCategories,
   getAllTags,
+  getRecipeVariants,
   getRelatedRecipes,
   insertRecipe,
   slugify,
@@ -37,7 +38,7 @@ test("schema and seed load all committed recipes accurately", () => {
     const db = openDb(dbPath);
     try {
       const recipes = getAllRecipes(db);
-      assert.ok(recipes.length >= 4);
+      assert.equal(recipes.length, 27);
 
       const slugs = recipes.map((r) => r.slug);
       for (const expectedSlug of [
@@ -45,6 +46,11 @@ test("schema and seed load all committed recipes accurately", () => {
         "creamed-spinach",
         "honey-glazed-chicken-thighs",
         "pancakes",
+        "classic-berry-parfait",
+        "fluffy-romanian-doughnuts-gogosi",
+        "scovergi-vegan-romanian-doughnuts",
+        "brown-bone-stock",
+        "basic-chicken-stock",
       ]) {
         assert.ok(slugs.includes(expectedSlug), `Missing slug ${expectedSlug}`);
       }
@@ -93,9 +99,32 @@ test("schema and seed load all committed recipes accurately", () => {
       assert.ok(tagNames.includes("Vegetarian"));
 
       const related = getRelatedRecipes(db, pancakes, 3);
-      assert.equal(related.length, Math.min(3, recipes.length - 1));
+      assert.equal(related.length, 3);
       assert.ok(related.every((r) => r.slug !== pancakes.slug));
-      assert.equal(related[0].slug, "creamed-spinach");
+      assert.equal(related[0].category, "Breakfast");
+
+      const berryParfait = getRecipeBySlug(db, "classic-berry-parfait");
+      assert.ok(berryParfait);
+      const parfaitVariants = getRecipeVariants(db, berryParfait);
+      assert.equal(parfaitVariants.length, 5);
+      const parfaitRelated = getRelatedRecipes(db, berryParfait, 3);
+      assert.ok(
+        parfaitRelated.every((r) => r.variantGroup !== "yogurt-parfait"),
+        "Related recipes should exclude sibling variations already shown in switcher",
+      );
+
+      assert.equal(getRecipeVariants(db, pancakes).length, 0);
+      assert.equal(
+        getRecipeVariants(db, getRecipeBySlug(db, "fluffy-romanian-doughnuts-gogosi")).length,
+        2,
+      );
+      assert.equal(
+        getRecipeVariants(db, getRecipeBySlug(db, "brown-bone-stock")).length,
+        2,
+      );
+      assert.ok(
+        pancakes.ingredientItems.every((i) => typeof i.grams === "string" && i.grams.length > 0),
+      );
     } finally {
       db.close();
     }
@@ -179,13 +208,22 @@ test("db:dump and db:seed round-trip preserves SQL-special characters and Unicod
         description: "Line one with 'single quotes'.\nLine two with ș, ț, ă, î, â.",
         category: "Dinner",
         cuisine: "Romanian",
+        difficulty: "Medium",
         prepMinutes: 25,
         cookMinutes: 60,
         servings: "6 servings",
-        calories: null,
+        calories: 180,
+        notes: "! Don't boil.\nServe warm with 'fresh' bread.",
+        sourceUrl: "https://example.com/grandma-recipe",
+        variantGroup: "solo-group",
+        variantGroupTitle: "Solo Group",
+        variantLabel: "Classic",
         imagePath: "pancakes_in_skillet_and_plate.webp",
         imageAlt: "Grandma's dish",
-        ingredients: ["250g făină 'tip 000'\n(sifted)"],
+        ingredients: [
+          { text: "250g făină 'tip 000'\n(sifted)", grams: "Făină 'tip 000': 250 g" },
+          { text: "Pinch of salt", grams: null },
+        ],
         steps: [
           {
             title: "Prep 'Dough'",
@@ -211,6 +249,12 @@ test("db:dump and db:seed round-trip preserves SQL-special characters and Unicod
     try {
       const actual = getAllRecipes(db2);
       assert.deepEqual(actual, expected);
+      const solo = getRecipeBySlug(db2, "grandma-s-ciorba-cozonac");
+      assert.equal(
+        getRecipeVariants(db2, solo).length,
+        0,
+        "Single-recipe variant group should not return switcher variants",
+      );
     } finally {
       db2.close();
     }

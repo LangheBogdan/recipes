@@ -154,9 +154,13 @@ test("escapes HTML entities safely and omits null optional specs without renderi
         cookMinutes: null,
         servings: "2 servings",
         calories: null,
+        sourceUrl: "javascript:alert(1)",
+        notes: "! Watch heat closely.\nRegular tip with <script>x</script>.",
         imagePath: "pancakes_in_skillet_and_plate.webp",
         imageAlt: 'Alt with "quotes" & <angle>',
-        ingredients: ['1 cup <fresh> herbs & "salt"'],
+        ingredients: [
+          { text: '1 cup <fresh> herbs & "salt"', grams: null },
+        ],
         steps: [{ title: "Step <1>", instruction: "Serve <hot> & fresh." }],
         tags: ["Test & Tag"],
       });
@@ -172,8 +176,13 @@ test("escapes HTML entities safely and omits null optional specs without renderi
     );
     assert.ok(!recipeHtml.includes("<Spicy>"));
     assert.ok(!recipeHtml.includes("<script>alert(1)</script>"));
+    assert.ok(!recipeHtml.includes("javascript:alert(1)"));
     assert.ok(recipeHtml.includes("Sweet &amp; &lt;Spicy&gt; &quot;Tacos&quot;"));
     assert.ok(recipeHtml.includes("&lt;fresh&gt; herbs &amp; &quot;salt&quot;"));
+    assert.ok(recipeHtml.includes("notes-item--warning"));
+    assert.ok(recipeHtml.includes("Watch heat closely."));
+    assert.ok(recipeHtml.includes('data-unit-grams="1 cup &lt;fresh&gt; herbs &amp; &quot;salt&quot;"'));
+    assert.ok(!recipeHtml.includes('data-unit-grams="null"'));
     assert.ok(!recipeHtml.includes("NaN"));
     assert.ok(!recipeHtml.includes(">null<"));
 
@@ -182,9 +191,37 @@ test("escapes HTML entities safely and omits null optional specs without renderi
     assert.ok(!dlMatch[1].includes("Calories"));
     assert.ok(!dlMatch[1].includes("Cuisine"));
     assert.ok(!dlMatch[1].includes("Cook Time"));
+    assert.ok(!dlMatch[1].includes("Source"));
 
     const indexHtml = readFileSync(path.join(outDir, "index.html"), "utf8");
     assert.ok(!indexHtml.includes("<script>alert(1)</script>"));
+    assert.ok(indexHtml.includes('id="conversion-dialog"'));
+    assert.ok(indexHtml.includes('closedby="any"'));
+    assert.ok(indexHtml.includes("5 variations"));
+    assert.ok(indexHtml.includes("2 variations"));
+
+    const parfaitHtml = readFileSync(
+      path.join(outDir, "recipes", "classic-berry-parfait.html"),
+      "utf8",
+    );
+    assert.ok(parfaitHtml.includes("data-variant-switcher"));
+    assert.ok(parfaitHtml.includes('aria-current="page"'));
+    assert.ok(parfaitHtml.includes("Tropical Mango"));
+    assert.ok(parfaitHtml.includes('data-unit-toggle="grams"'));
+
+    const scovergiHtml = readFileSync(
+      path.join(outDir, "recipes", "scovergi-vegan-romanian-doughnuts.html"),
+      "utf8",
+    );
+    assert.ok(scovergiHtml.includes('href="https://youtu.be/9rHbg9XNUPw"'));
+    assert.ok(scovergiHtml.includes("Milk &amp; Eggs (Gogoși)"));
+
+    const pancakesHtml = readFileSync(
+      path.join(outDir, "recipes", "pancakes.html"),
+      "utf8",
+    );
+    assert.ok(!pancakesHtml.includes("data-variant-switcher"));
+    assert.ok(pancakesHtml.includes("200 kcal / 100g"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

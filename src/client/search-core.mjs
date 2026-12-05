@@ -21,12 +21,14 @@ function scoreToken(recipe, token) {
 
   const category = normalizeText(recipe.category);
   const cuisine = normalizeText(recipe.cuisine);
+  const variantText = `${normalizeText(recipe.variantGroupTitle)} ${normalizeText(recipe.variantLabel)}`;
   const tagText = (recipe.tags ?? [])
     .map((t) => `${normalizeText(t.name)} ${normalizeText(t.slug)}`)
     .join(" ");
   if (
     category.includes(token) ||
     cuisine.includes(token) ||
+    variantText.includes(token) ||
     tagText.includes(token)
   ) {
     return 40;

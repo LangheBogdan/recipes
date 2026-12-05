@@ -90,8 +90,16 @@ export function createRecipeFromInput(
   const calories = parseOptionalNonNegativeInt(input.calories, "calories");
 
   const ingredients = (input.ingredients ?? [])
-    .map((item) => String(item).trim())
-    .filter(Boolean);
+    .map((item) => {
+      if (typeof item === "string") {
+        return { text: item.trim(), grams: null };
+      }
+      return {
+        text: String(item?.text ?? "").trim(),
+        grams: item?.grams ? String(item.grams).trim() : null,
+      };
+    })
+    .filter((item) => item.text.length > 0);
   if (ingredients.length === 0) {
     throw new Error("At least one ingredient is required.");
   }
@@ -128,10 +136,18 @@ export function createRecipeFromInput(
       description,
       category,
       cuisine: input.cuisine ? String(input.cuisine).trim() : null,
+      difficulty: input.difficulty ? String(input.difficulty).trim() : null,
       prepMinutes,
       cookMinutes,
       servings: input.servings ? String(input.servings).trim() : null,
       calories,
+      notes: input.notes ? String(input.notes).trim() : null,
+      sourceUrl: input.sourceUrl ? String(input.sourceUrl).trim() : null,
+      variantGroup: input.variantGroup ? String(input.variantGroup).trim() : null,
+      variantGroupTitle: input.variantGroupTitle
+        ? String(input.variantGroupTitle).trim()
+        : null,
+      variantLabel: input.variantLabel ? String(input.variantLabel).trim() : null,
       imagePath,
       imageAlt,
       imageWidth: input.imageWidth ?? 1200,

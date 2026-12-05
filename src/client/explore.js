@@ -8,6 +8,7 @@ import {
   initAnalytics,
   trackEvent,
 } from "./analytics.mjs";
+import { initConversionDialog } from "./conversions.mjs";
 
 async function loadIndex() {
   const embedded = document.getElementById("recipe-index-data");
@@ -62,6 +63,7 @@ async function initExplore() {
   let lastFilteredCount = recipes.length;
 
   initAnalytics();
+  initConversionDialog();
   const searchTracker = createSearchTracker({
     onTrack: (params) => trackEvent("search", params),
   });

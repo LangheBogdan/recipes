@@ -18,6 +18,115 @@ export function formatMinutes(minutes) {
   return mins === 0 ? `${hrs} hr` : `${hrs} hr ${mins} min`;
 }
 
+function renderConversionDialog() {
+  return `    <dialog
+      id="conversion-dialog"
+      class="conversion-dialog"
+      closedby="any"
+      aria-labelledby="conversion-dialog-title"
+    >
+      <div class="conversion-dialog__header">
+        <div>
+          <p class="conversion-dialog__eyebrow">Kitchen Reference</p>
+          <h1 id="conversion-dialog-title" class="conversion-dialog__title">
+            Measurement Conversion Guide
+          </h1>
+        </div>
+        <form method="dialog">
+          <button
+            class="btn-icon"
+            type="submit"
+            aria-label="Close conversion guide"
+          >
+            ${icons.close}
+          </button>
+        </form>
+      </div>
+
+      <div class="conversion-dialog__body">
+        <section class="conv-calc" aria-labelledby="conv-calc-heading">
+          <h2 id="conv-calc-heading" class="conv-section__title">Quick Converter</h2>
+          <div class="conv-calc__grid">
+            <label class="conv-field" for="conv-amount">
+              <span class="conv-field__label">Amount</span>
+              <input
+                id="conv-amount"
+                name="conv_amount"
+                type="number"
+                class="conv-field__input tabular-nums"
+                value="1"
+                min="0.05"
+                step="0.25"
+                inputmode="decimal"
+                data-conv-amount
+              />
+            </label>
+            <label class="conv-field" for="conv-unit">
+              <span class="conv-field__label">Unit</span>
+              <select
+                id="conv-unit"
+                name="conv_unit"
+                class="control-select control-select--compact"
+                data-conv-unit
+              ></select>
+            </label>
+            <label class="conv-field conv-field--wide" for="conv-ingredient">
+              <span class="conv-field__label">Ingredient</span>
+              <select
+                id="conv-ingredient"
+                name="conv_ingredient"
+                class="control-select control-select--compact"
+                data-conv-ingredient
+              ></select>
+            </label>
+          </div>
+          <div class="conv-calc__output" aria-live="polite">
+            <span class="conv-calc__value tabular-nums" data-conv-result>125 g</span>
+            <span class="conv-calc__note" data-conv-rounded>Exact kitchen weight</span>
+          </div>
+        </section>
+
+        <section class="conv-section" aria-labelledby="conv-chart-heading">
+          <div class="conv-section__head">
+            <h2 id="conv-chart-heading" class="conv-section__title">Common Ingredients (per 1 cup)</h2>
+            <label class="sr-only" for="conv-filter">Filter ingredients</label>
+            <input
+              id="conv-filter"
+              type="search"
+              class="conv-filter__input"
+              placeholder="Filter ingredients…"
+              autocomplete="off"
+              data-conv-filter
+            />
+          </div>
+          <div class="conv-groups" data-conv-tables></div>
+        </section>
+
+        <section class="conv-section" aria-labelledby="conv-volume-heading">
+          <h2 id="conv-volume-heading" class="conv-section__title">Volume Ratios</h2>
+          <div class="conv-table-wrap">
+            <table class="conv-table tabular-nums">
+              <thead>
+                <tr>
+                  <th scope="col">Measure</th>
+                  <th scope="col">Tablespoons</th>
+                  <th scope="col">Teaspoons</th>
+                  <th scope="col">Metric</th>
+                </tr>
+              </thead>
+              <tbody data-conv-volume-body></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="conv-section" aria-labelledby="conv-tips-heading">
+          <h2 id="conv-tips-heading" class="conv-section__title">Kitchen Tips</h2>
+          <ul class="conv-tips" data-conv-tips></ul>
+        </section>
+      </div>
+    </dialog>`;
+}
+
 export function renderLayout({
   title,
   description,
@@ -31,13 +140,15 @@ export function renderLayout({
 }) {
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
-  const homeHref = `${assetBase}index.html`;
+  const homeHref = assetBase;
   const hasAnalytics = Boolean(gaMeasurementId);
 
   const navRight =
     navMode === "explore" && totalRecipes !== null
-      ? `<span class="site-nav__badge tabular-nums">${totalRecipes} ${totalRecipes === 1 ? "recipe" : "recipes"}</span>`
-      : `<a class="site-nav__link" href="${homeHref}">${icons.arrowLeft}<span>All Recipes</span></a>`;
+      ? `<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>Conversions</span></button>
+          <span class="site-nav__badge tabular-nums">${totalRecipes} ${totalRecipes === 1 ? "recipe" : "recipes"}</span>`
+      : `<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>Conversions</span></button>
+          <a class="site-nav__link" href="${homeHref}">${icons.arrowLeft}<span>All Recipes</span></a>`;
 
   const scriptTag = scriptPath
     ? `\n    <script type="module" src="${assetBase}${scriptPath}"></script>`
@@ -48,12 +159,14 @@ export function renderLayout({
     ? ` data-ga-id="${escapeHtml(gaMeasurementId)}"`
     : "";
 
-  const footerActions = hasAnalytics
-    ? `<div class="site-footer__actions">
-          <button type="button" class="site-footer__btn" data-consent-open>Privacy</button>
+  const privacyButton = hasAnalytics
+    ? `\n          <button type="button" class="site-footer__btn" data-consent-open>Privacy</button>`
+    : "";
+
+  const footerActions = `<div class="site-footer__actions">
+          <button type="button" class="site-footer__btn" data-open-conversions="footer">Conversions</button>${privacyButton}
           <a href="${homeHref}">All Recipes</a>
-        </div>`
-    : `<a href="${homeHref}">All Recipes</a>`;
+        </div>`;
 
   const consentBanner = hasAnalytics
     ? `\n    <aside
@@ -114,7 +227,8 @@ ${bodyHtml}
         <p>&copy; 2026 Recipes by LBL</p>
         ${footerActions}
       </div>
-    </footer>${consentBanner}${scriptTag}
+    </footer>
+${renderConversionDialog()}${consentBanner}${scriptTag}
   </body>
 </html>
 `;

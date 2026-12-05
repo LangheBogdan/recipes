@@ -7,6 +7,65 @@ import {
 } from "./seo.mjs";
 import { getSiteConfig } from "../site-config.mjs";
 
+function safeExternalUrl(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(String(rawUrl).trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return {
+      href: parsed.href,
+      host: parsed.hostname.replace(/^www\./i, ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function renderVariantSwitcher(recipe, variants) {
+  if (!variants || variants.length < 2) return "";
+
+  const groupTitle = recipe.variantGroupTitle || "Recipe Variations";
+  const pills = variants
+    .map((variant) => {
+      const isCurrent = variant.slug === recipe.slug;
+      const label = variant.variantLabel || variant.title;
+      const href = `./${encodeURIComponent(variant.slug)}.html`;
+      if (isCurrent) {
+        return `          <a
+            class="variant-pill"
+            href="${href}"
+            aria-current="page"
+            data-variant-link
+            data-variant-target="${escapeHtml(variant.slug)}"
+          >${escapeHtml(label)}</a>`;
+      }
+      return `          <a
+            class="variant-pill"
+            href="${href}"
+            data-variant-link
+            data-variant-target="${escapeHtml(variant.slug)}"
+          >${escapeHtml(label)}</a>`;
+    })
+    .join("\n");
+
+  return `        <nav
+          class="variant-switcher"
+          aria-label="Recipe variations"
+          data-variant-switcher
+          data-variant-group="${escapeHtml(recipe.variantGroup || "")}"
+        >
+          <div class="variant-switcher__header">
+            <span class="variant-switcher__label">${icons.layers}<span>${escapeHtml(groupTitle)}</span></span>
+            <span class="variant-switcher__count tabular-nums">${variants.length} variations</span>
+          </div>
+          <div class="variant-switcher__pills">
+${pills}
+          </div>
+        </nav>`;
+}
+
 function renderQuickSpecs(recipe) {
   const items = [];
   const prep = formatMinutes(recipe.prepMinutes);
@@ -20,6 +79,9 @@ function renderQuickSpecs(recipe) {
     items.push({ label: "Total Time", value: total });
   }
   if (recipe.servings) items.push({ label: "Servings", value: recipe.servings });
+  if (recipe.difficulty) {
+    items.push({ label: "Difficulty", value: recipe.difficulty });
+  }
 
   if (items.length === 0) return "";
 
@@ -41,24 +103,76 @@ function renderSpecRows(recipe) {
   const cook = formatMinutes(recipe.cookMinutes);
   const total = formatMinutes(recipe.totalMinutes);
 
-  if (prep) rows.push(["Prep Time", prep]);
-  if (cook) rows.push(["Cook Time", cook]);
-  if (total) rows.push(["Total Time", total]);
-  if (recipe.servings) rows.push(["Servings", recipe.servings]);
-  if (recipe.category) rows.push(["Category", recipe.category]);
-  if (recipe.cuisine) rows.push(["Cuisine", recipe.cuisine]);
+  if (prep) rows.push({ term: "Prep Time", value: escapeHtml(prep) });
+  if (cook) rows.push({ term: "Cook Time", value: escapeHtml(cook) });
+  if (total) rows.push({ term: "Total Time", value: escapeHtml(total) });
+  if (recipe.servings) {
+    rows.push({ term: "Servings", value: escapeHtml(recipe.servings) });
+  }
+  if (recipe.difficulty) {
+    rows.push({ term: "Difficulty", value: escapeHtml(recipe.difficulty) });
+  }
+  if (recipe.category) {
+    rows.push({ term: "Category", value: escapeHtml(recipe.category) });
+  }
+  if (recipe.cuisine) {
+    rows.push({ term: "Cuisine", value: escapeHtml(recipe.cuisine) });
+  }
   if (recipe.calories !== null && recipe.calories !== undefined) {
-    rows.push(["Calories", `${recipe.calories} kcal`]);
+    rows.push({
+      term: "Calories",
+      value: `${escapeHtml(recipe.calories)} kcal / 100g`,
+    });
+  }
+
+  const safeSource = safeExternalUrl(recipe.sourceUrl);
+  if (safeSource) {
+    rows.push({
+      term: "Source",
+      value: `<a class="specs-list__link" href="${escapeHtml(safeSource.href)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(safeSource.host)}</span>${icons.externalLink}</a>`,
+    });
   }
 
   return rows
     .map(
-      ([term, val]) => `            <div class="specs-list__row">
+      ({ term, value }) => `            <div class="specs-list__row">
               <dt class="specs-list__term">${escapeHtml(term)}</dt>
-              <dd class="specs-list__value tabular-nums">${escapeHtml(val)}</dd>
+              <dd class="specs-list__value tabular-nums">${value}</dd>
             </div>`,
     )
     .join("\n");
+}
+
+function renderNotesSection(notes) {
+  if (!notes) return "";
+  const lines = String(notes)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return "";
+
+  const itemsHtml = lines
+    .map((line) => {
+      const isWarning = line.startsWith("! ");
+      const text = isWarning ? line.slice(2).trim() : line;
+      if (isWarning) {
+        return `                <li class="notes-item notes-item--warning">
+                  <span class="notes-item__icon">${icons.alert}</span>
+                  <span>${escapeHtml(text)}</span>
+                </li>`;
+      }
+      return `                <li class="notes-item">
+                  <span>${escapeHtml(text)}</span>
+                </li>`;
+    })
+    .join("\n");
+
+  return `            <section class="panel panel--padded" aria-labelledby="notes-heading">
+              <h2 id="notes-heading" class="panel__title--lg">Chef&rsquo;s Notes &amp; Tips</h2>
+              <ul class="notes-list">
+${itemsHtml}
+              </ul>
+            </section>`;
 }
 
 function renderRelatedSection(relatedRecipes) {
@@ -93,7 +207,7 @@ function renderRelatedSection(relatedRecipes) {
   return `      <section class="related-section" aria-label="More recipes">
         <div class="related-section__header">
           <h2 class="panel__title--lg">More Recipes</h2>
-          <a href="../index.html">View All</a>
+          <a href="../">View All</a>
         </div>
         <div class="related-grid">
 ${cards}
@@ -103,6 +217,7 @@ ${cards}
 
 export function renderRecipePage({
   recipe,
+  variants = [],
   relatedRecipes = [],
   siteConfig = getSiteConfig(),
 }) {
@@ -118,9 +233,39 @@ export function renderRecipePage({
           .join(" ")
       : "";
 
-  const ingredientsHtml = recipe.ingredients
-    .map(
-      (item, index) => `            <li class="ingredient-item">
+  const ingredientItems =
+    Array.isArray(recipe.ingredientItems) && recipe.ingredientItems.length > 0
+      ? recipe.ingredientItems
+      : (recipe.ingredients ?? []).map((text) => ({ text, grams: null }));
+
+  const hasGrams = ingredientItems.some(
+    (item) => typeof item.grams === "string" && item.grams.trim().length > 0,
+  );
+
+  const unitToggleHtml = hasGrams
+    ? `<div class="unit-toggle" role="group" aria-label="Ingredient measurement units">
+                  <button
+                    type="button"
+                    class="unit-toggle__btn"
+                    data-unit-toggle="original"
+                    aria-pressed="true"
+                  >Original</button>
+                  <button
+                    type="button"
+                    class="unit-toggle__btn"
+                    data-unit-toggle="grams"
+                    aria-pressed="false"
+                  >Grams (g)</button>
+                </div>`
+    : "";
+
+  const ingredientsHtml = ingredientItems
+    .map((item, index) => {
+      const gramsText =
+        typeof item.grams === "string" && item.grams.trim().length > 0
+          ? item.grams
+          : item.text;
+      return `            <li class="ingredient-item">
               <label class="ingredient-item__label" for="ing-${index + 1}">
                 <input
                   id="ing-${index + 1}"
@@ -128,10 +273,15 @@ export function renderRecipePage({
                   type="checkbox"
                   data-ingredient-check
                 />
-                <span class="ingredient-item__text tabular-nums">${escapeHtml(item)}</span>
+                <span
+                  class="ingredient-item__text tabular-nums"
+                  data-ingredient-text
+                  data-unit-original="${escapeHtml(item.text)}"
+                  data-unit-grams="${escapeHtml(gramsText)}"
+                >${escapeHtml(item.text)}</span>
               </label>
-            </li>`,
-    )
+            </li>`;
+    })
     .join("\n");
 
   const stepsHtml = recipe.steps
@@ -155,6 +305,8 @@ export function renderRecipePage({
             </li>`;
     })
     .join("\n");
+
+  const notesHtml = renderNotesSection(recipe.notes);
 
   const bodyHtml = `    <main class="page-main page-main--recipe">
       <article
@@ -206,6 +358,7 @@ export function renderRecipePage({
           </div>
         </div>
 
+${renderVariantSwitcher(recipe, variants)}
 ${renderQuickSpecs(recipe)}
 
         <div class="recipe-layout">
@@ -218,7 +371,15 @@ ${renderSpecRows(recipe)}
             </section>
 
             <section class="panel" aria-labelledby="ingredients-heading">
-              <h2 id="ingredients-heading" class="panel__title">Ingredients</h2>
+              <div class="panel__header">
+                <h2 id="ingredients-heading" class="panel__title">Ingredients</h2>
+                <button
+                  type="button"
+                  class="btn-inline"
+                  data-open-conversions="ingredients"
+                >${icons.scale}<span>Guide</span></button>
+              </div>
+              ${unitToggleHtml ? `<div class="ingredients-controls">${unitToggleHtml}</div>` : ""}
               <ul class="ingredient-list">
 ${ingredientsHtml}
               </ul>
@@ -237,6 +398,7 @@ ${ingredientsHtml}
 ${stepsHtml}
               </ol>
             </section>
+${notesHtml ? `\n${notesHtml}` : ""}
           </div>
         </div>
       </article>

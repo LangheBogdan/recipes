@@ -116,6 +116,7 @@ export function buildRecipeJsonLd({ recipe, siteUrl, siteName }) {
     schema.nutrition = {
       "@type": "NutritionInformation",
       calories: `${recipe.calories} calories`,
+      servingSize: "100 g",
     };
   }
 

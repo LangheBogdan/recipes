@@ -8,10 +8,16 @@ CREATE TABLE IF NOT EXISTS recipes (
   description TEXT NOT NULL,
   category TEXT NOT NULL,
   cuisine TEXT,
+  difficulty TEXT,
   prep_minutes INTEGER,
   cook_minutes INTEGER,
   servings TEXT,
   calories INTEGER,
+  notes TEXT,
+  source_url TEXT,
+  variant_group TEXT,
+  variant_group_title TEXT,
+  variant_label TEXT,
   image_path TEXT NOT NULL,
   image_alt TEXT NOT NULL,
   image_width INTEGER NOT NULL DEFAULT 1200,
@@ -19,11 +25,15 @@ CREATE TABLE IF NOT EXISTS recipes (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_recipes_variant_group
+  ON recipes (variant_group);
+
 CREATE TABLE IF NOT EXISTS ingredients (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
-  item_text TEXT NOT NULL
+  item_text TEXT NOT NULL,
+  item_text_grams TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_ingredients_recipe_pos

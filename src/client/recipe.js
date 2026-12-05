@@ -1,7 +1,28 @@
 import { initAnalytics, trackEvent } from "./analytics.mjs";
+import { initConversionDialog } from "./conversions.mjs";
+
+const UNIT_PREF_KEY = "recipes_unit_mode";
+
+function readUnitPreference() {
+  try {
+    const stored = window.localStorage.getItem(UNIT_PREF_KEY);
+    return stored === "grams" ? "grams" : "original";
+  } catch {
+    return "original";
+  }
+}
+
+function saveUnitPreference(mode) {
+  try {
+    window.localStorage.setItem(UNIT_PREF_KEY, mode);
+  } catch {
+    // Ignore storage errors in private browsing modes
+  }
+}
 
 function initRecipePage() {
   initAnalytics();
+  initConversionDialog();
 
   const article = document.querySelector("[data-recipe-article]");
   const recipeMeta = {
@@ -17,6 +38,59 @@ function initRecipePage() {
     if (startedCooking) return;
     startedCooking = true;
     trackEvent("recipe_start_cooking", { ...recipeMeta, trigger });
+  }
+
+  // Original <-> Grams unit toggle (preserves checkbox state)
+  const unitButtons = [...document.querySelectorAll("[data-unit-toggle]")];
+  const ingredientTexts = [...document.querySelectorAll("[data-ingredient-text]")];
+
+  function applyUnitMode(mode, persist = false) {
+    const effective = mode === "grams" ? "grams" : "original";
+    for (const btn of unitButtons) {
+      const isMatch = btn.getAttribute("data-unit-toggle") === effective;
+      btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+    }
+    for (const span of ingredientTexts) {
+      const nextText =
+        effective === "grams"
+          ? span.getAttribute("data-unit-grams") ||
+            span.getAttribute("data-unit-original") ||
+            ""
+          : span.getAttribute("data-unit-original") || "";
+      if (nextText) {
+        span.textContent = nextText;
+      }
+    }
+    if (persist) {
+      saveUnitPreference(effective);
+    }
+  }
+
+  if (unitButtons.length > 0 && ingredientTexts.length > 0) {
+    applyUnitMode(readUnitPreference(), false);
+    for (const btn of unitButtons) {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.getAttribute("data-unit-toggle") || "original";
+        if (btn.getAttribute("aria-pressed") === "true") return;
+        applyUnitMode(nextMode, true);
+        trackEvent("toggle_units", { ...recipeMeta, unit_mode: nextMode });
+      });
+    }
+  }
+
+  // Variation switcher click tracking
+  const variantSwitcher = document.querySelector("[data-variant-switcher]");
+  if (variantSwitcher) {
+    const variantGroup = variantSwitcher.getAttribute("data-variant-group") || "";
+    variantSwitcher.addEventListener("click", (event) => {
+      const link = event.target?.closest?.("[data-variant-link]");
+      if (!link || link.getAttribute("aria-current") === "page") return;
+      trackEvent("switch_variation", {
+        from_slug: recipeMeta.recipe_slug,
+        to_slug: link.getAttribute("data-variant-target") || "",
+        variant_group: variantGroup,
+      });
+    });
   }
 
   const checkboxes = document.querySelectorAll("[data-ingredient-check]");

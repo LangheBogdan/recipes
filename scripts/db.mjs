@@ -24,12 +24,17 @@ export function openDb(dbPath = DEFAULT_DB_PATH) {
 }
 
 function hydrateRecipe(db, row) {
-  const ingredients = db
+  const ingredientItems = db
     .prepare(
-      "SELECT item_text FROM ingredients WHERE recipe_id = ? ORDER BY position ASC, id ASC",
+      "SELECT item_text, item_text_grams FROM ingredients WHERE recipe_id = ? ORDER BY position ASC, id ASC",
     )
     .all(row.id)
-    .map((r) => r.item_text);
+    .map((r) => ({
+      text: r.item_text,
+      grams: r.item_text_grams ?? null,
+    }));
+
+  const ingredients = ingredientItems.map((i) => i.text);
 
   const steps = db
     .prepare(
@@ -67,17 +72,24 @@ function hydrateRecipe(db, row) {
     description: row.description,
     category: row.category,
     cuisine: row.cuisine ?? null,
+    difficulty: row.difficulty ?? null,
     prepMinutes,
     cookMinutes,
     totalMinutes,
     servings: row.servings ?? null,
     calories: row.calories ?? null,
+    notes: row.notes ?? null,
+    sourceUrl: row.source_url ?? null,
+    variantGroup: row.variant_group ?? null,
+    variantGroupTitle: row.variant_group_title ?? null,
+    variantLabel: row.variant_label ?? null,
     imagePath: row.image_path,
     imageAlt: row.image_alt,
     imageWidth: row.image_width,
     imageHeight: row.image_height,
     createdAt: row.created_at,
     ingredients,
+    ingredientItems,
     steps,
     tags,
   };
@@ -118,8 +130,25 @@ export function getAllTags(db) {
     .map((r) => ({ slug: r.slug, name: r.name, count: Number(r.count) }));
 }
 
+export function getRecipeVariants(db, recipe) {
+  if (!recipe?.variantGroup) return [];
+  const rows = db
+    .prepare(
+      "SELECT * FROM recipes WHERE variant_group = ? ORDER BY id ASC",
+    )
+    .all(recipe.variantGroup);
+  if (rows.length < 2) return [];
+  return rows.map((row) => hydrateRecipe(db, row));
+}
+
 export function getRelatedRecipes(db, recipe, limit = 3) {
-  const all = getAllRecipes(db).filter((r) => r.slug !== recipe.slug);
+  const all = getAllRecipes(db).filter((r) => {
+    if (r.slug === recipe.slug) return false;
+    if (recipe.variantGroup && r.variantGroup === recipe.variantGroup) {
+      return false;
+    }
+    return true;
+  });
   const targetTagSlugs = new Set(recipe.tags.map((t) => t.slug));
 
   const scored = all.map((candidate) => {
@@ -160,10 +189,11 @@ export function insertRecipe(db, input) {
     const result = db
       .prepare(
         `INSERT INTO recipes (
-          slug, title, summary, description, category, cuisine,
-          prep_minutes, cook_minutes, servings, calories,
+          slug, title, summary, description, category, cuisine, difficulty,
+          prep_minutes, cook_minutes, servings, calories, notes, source_url,
+          variant_group, variant_group_title, variant_label,
           image_path, image_alt, image_width, image_height, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         slug,
@@ -172,10 +202,16 @@ export function insertRecipe(db, input) {
         input.description,
         input.category,
         input.cuisine ?? null,
+        input.difficulty ?? null,
         input.prepMinutes ?? null,
         input.cookMinutes ?? null,
         input.servings ?? null,
         input.calories ?? null,
+        input.notes ?? null,
+        input.sourceUrl ?? null,
+        input.variantGroup ?? null,
+        input.variantGroupTitle ?? null,
+        input.variantLabel ?? null,
         input.imagePath,
         input.imageAlt,
         input.imageWidth ?? 1200,
@@ -186,10 +222,19 @@ export function insertRecipe(db, input) {
     const recipeId = Number(result.lastInsertRowid);
 
     const insertIngredient = db.prepare(
-      "INSERT INTO ingredients (recipe_id, position, item_text) VALUES (?, ?, ?)",
+      "INSERT INTO ingredients (recipe_id, position, item_text, item_text_grams) VALUES (?, ?, ?, ?)",
     );
     (input.ingredients ?? []).forEach((item, index) => {
-      insertIngredient.run(recipeId, index + 1, item);
+      const normalized =
+        typeof item === "string"
+          ? { text: item, grams: null }
+          : { text: item.text, grams: item.grams ?? null };
+      insertIngredient.run(
+        recipeId,
+        index + 1,
+        normalized.text,
+        normalized.grams,
+      );
     });
 
     const insertStep = db.prepare(

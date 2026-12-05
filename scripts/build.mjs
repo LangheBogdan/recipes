@@ -14,6 +14,7 @@ import {
   getAllCategories,
   getAllRecipes,
   getAllTags,
+  getRecipeVariants,
   getRelatedRecipes,
   openDb,
 } from "./db.mjs";
@@ -35,6 +36,7 @@ export function buildSite({
   let categories;
   let tags;
   let relatedMap;
+  let variantsMap;
 
   try {
     recipes = getAllRecipes(db);
@@ -56,6 +58,9 @@ export function buildSite({
     relatedMap = new Map(
       recipes.map((recipe) => [recipe.slug, getRelatedRecipes(db, recipe, 3)]),
     );
+    variantsMap = new Map(
+      recipes.map((recipe) => [recipe.slug, getRecipeVariants(db, recipe)]),
+    );
   } finally {
     db.close();
   }
@@ -69,11 +74,15 @@ export function buildSite({
     summary: recipe.summary,
     category: recipe.category,
     cuisine: recipe.cuisine,
+    difficulty: recipe.difficulty,
     prepMinutes: recipe.prepMinutes,
     cookMinutes: recipe.cookMinutes,
     totalMinutes: recipe.totalMinutes,
     servings: recipe.servings,
     calories: recipe.calories,
+    variantGroup: recipe.variantGroup,
+    variantGroupTitle: recipe.variantGroupTitle,
+    variantLabel: recipe.variantLabel,
     tags: recipe.tags,
     ingredients: recipe.ingredients,
     createdAt: recipe.createdAt,
@@ -95,6 +104,7 @@ export function buildSite({
   for (const recipe of recipes) {
     const html = renderRecipePage({
       recipe,
+      variants: variantsMap.get(recipe.slug) ?? [],
       relatedRecipes: relatedMap.get(recipe.slug) ?? [],
       siteConfig,
     });

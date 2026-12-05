@@ -69,6 +69,7 @@ test("buildRecipeJsonLd generates valid Schema.org Recipe and escapes script clo
   assert.equal(schema.recipeCategory, "Sides");
   assert.equal(schema.recipeCuisine, undefined);
   assert.equal(schema.nutrition.calories, "220 calories");
+  assert.equal(schema.nutrition.servingSize, "100 g");
   assert.equal(schema.recipeInstructions.length, 2);
   assert.equal(schema.recipeInstructions[0].name, "Blanch");
   assert.equal(schema.recipeInstructions[1].name, undefined);
