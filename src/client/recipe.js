@@ -36,16 +36,15 @@ function initRecipePage() {
 
   function hideToast() {
     if (!toast) return;
+    toast.classList.remove("is-visible");
     if (typeof toast.hidePopover === "function" && toast.hasAttribute("popover")) {
       try {
         if (toast.matches(":popover-open")) {
           toast.hidePopover();
         }
       } catch {
-        toast.hidden = true;
+        // Fallback already handled via class removal
       }
-    } else {
-      toast.hidden = true;
     }
   }
 
@@ -62,14 +61,13 @@ function initRecipePage() {
       });
     }
 
+    toast.classList.add("is-visible");
     if (typeof toast.showPopover === "function" && toast.hasAttribute("popover")) {
       try {
         toast.showPopover();
       } catch {
-        toast.hidden = false;
+        // Fallback already handled via class
       }
-    } else {
-      toast.hidden = false;
     }
 
     if (toastTimer) window.clearTimeout(toastTimer);

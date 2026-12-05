@@ -1,0 +1,219 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import {
+  DEFAULT_DB_PATH,
+  DEFAULT_SCHEMA_PATH,
+  DEFAULT_SEED_PATH,
+  openDb,
+  insertRecipe,
+} from "../scripts/db.mjs";
+import { seedDatabase } from "../scripts/db-seed.mjs";
+import { buildSite } from "../scripts/build.mjs";
+
+function makeTempDir() {
+  return mkdtempSync(path.join(tmpdir(), "recipes-build-test-"));
+}
+
+function collectHtmlFiles(dir) {
+  const results = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectHtmlFiles(full));
+    } else if (entry.name.endsWith(".html")) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+test("buildSite generates complete static dist/ with valid search-index.json and .nojekyll", () => {
+  const dir = makeTempDir();
+  try {
+    const outDir = path.join(dir, "dist");
+    const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
+
+    assert.equal(result.recipeCount, 3);
+    assert.ok(existsSync(path.join(outDir, "index.html")));
+    assert.ok(existsSync(path.join(outDir, ".nojekyll")));
+    assert.ok(existsSync(path.join(outDir, "search-index.json")));
+    assert.ok(existsSync(path.join(outDir, "styles", "reset.css")));
+    assert.ok(existsSync(path.join(outDir, "styles", "styles.css")));
+    assert.ok(existsSync(path.join(outDir, "client", "search-core.mjs")));
+    assert.ok(existsSync(path.join(outDir, "client", "explore.js")));
+    assert.ok(existsSync(path.join(outDir, "client", "recipe.js")));
+
+    const recipePages = readdirSync(path.join(outDir, "recipes")).sort();
+    assert.deepEqual(recipePages, [
+      "blueberry-lime-mint-fizz.html",
+      "honey-glazed-chicken-thighs.html",
+      "pancakes.html",
+    ]);
+
+    const index = JSON.parse(
+      readFileSync(path.join(outDir, "search-index.json"), "utf8"),
+    );
+    assert.equal(index.length, 3);
+    assert.ok(index.every((r) => typeof r.slug === "string" && Array.isArray(r.ingredients)));
+
+    for (const img of [
+      "pancakes_in_skillet_and_plate.webp",
+      "honey_glazed_chicken_thighs_baking.webp",
+      "blueberry_lime_mint_fizz.webp",
+    ]) {
+      assert.ok(existsSync(path.join(outDir, "images", img)), `Missing ${img}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("no generated HTML contains root-absolute URLs and all local href/src targets exist in dist/", () => {
+  const dir = makeTempDir();
+  try {
+    const outDir = path.join(dir, "dist");
+    buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
+
+    const htmlFiles = collectHtmlFiles(outDir);
+    assert.equal(htmlFiles.length, 4);
+
+    const attrRe = /\b(?:href|src)="([^"]+)"/g;
+    for (const file of htmlFiles) {
+      const html = readFileSync(file, "utf8");
+      let match;
+      while ((match = attrRe.exec(html)) !== null) {
+        const ref = match[1];
+        if (
+          ref.startsWith("http://") ||
+          ref.startsWith("https://") ||
+          ref.startsWith("#") ||
+          ref.startsWith("mailto:")
+        ) {
+          continue;
+        }
+        assert.ok(
+          !ref.startsWith("/"),
+          `Root-absolute URL "${ref}" found in ${path.relative(outDir, file)}`,
+        );
+
+        const cleanRef = ref.split("#")[0].split("?")[0];
+        if (!cleanRef) continue;
+        const resolved = path.resolve(path.dirname(file), cleanRef);
+        assert.ok(
+          existsSync(resolved),
+          `Broken local asset/link "${ref}" in ${path.relative(outDir, file)}`,
+        );
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("escapes HTML entities safely and omits null optional specs without rendering null/NaN", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "test.sqlite");
+    const outDir = path.join(dir, "dist");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db = openDb(dbPath);
+    try {
+      insertRecipe(db, {
+        slug: "sweet-spicy-tacos",
+        title: 'Sweet & <Spicy> "Tacos"',
+        summary: 'Summary with <script>alert(1)</script> & "quotes"',
+        description: 'Description with <b>bold</b> tag.',
+        category: "Dinner",
+        cuisine: null,
+        prepMinutes: 10,
+        cookMinutes: null,
+        servings: "2 servings",
+        calories: null,
+        imagePath: "pancakes_in_skillet_and_plate.webp",
+        imageAlt: 'Alt with "quotes" & <angle>',
+        ingredients: ['1 cup <fresh> herbs & "salt"'],
+        steps: [{ title: "Step <1>", instruction: "Serve <hot> & fresh." }],
+        tags: ["Test & Tag"],
+      });
+    } finally {
+      db.close();
+    }
+
+    buildSite({ dbPath, outDir });
+
+    const recipeHtml = readFileSync(
+      path.join(outDir, "recipes", "sweet-spicy-tacos.html"),
+      "utf8",
+    );
+    assert.ok(!recipeHtml.includes("<Spicy>"));
+    assert.ok(!recipeHtml.includes("<script>alert(1)</script>"));
+    assert.ok(recipeHtml.includes("Sweet &amp; &lt;Spicy&gt; &quot;Tacos&quot;"));
+    assert.ok(recipeHtml.includes("&lt;fresh&gt; herbs &amp; &quot;salt&quot;"));
+    assert.ok(!recipeHtml.includes("NaN"));
+    assert.ok(!recipeHtml.includes(">null<"));
+
+    const dlMatch = recipeHtml.match(/<dl[^>]*>([\s\S]*?)<\/dl>/);
+    assert.ok(dlMatch, "Expected specifications <dl>");
+    assert.ok(!dlMatch[1].includes("Calories"));
+    assert.ok(!dlMatch[1].includes("Cuisine"));
+    assert.ok(!dlMatch[1].includes("Cook Time"));
+
+    const indexHtml = readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.ok(!indexHtml.includes("<script>alert(1)</script>"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("buildSite throws a descriptive error if a recipe references a missing image file", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "missing-img.sqlite");
+    const outDir = path.join(dir, "dist");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db = openDb(dbPath);
+    try {
+      insertRecipe(db, {
+        slug: "broken-image-recipe",
+        title: "Broken Image",
+        summary: "Test",
+        description: "Test",
+        category: "Dinner",
+        imagePath: "does_not_exist.webp",
+        imageAlt: "Missing",
+        ingredients: ["Salt"],
+        steps: [{ title: null, instruction: "Serve." }],
+        tags: [],
+      });
+    } finally {
+      db.close();
+    }
+
+    assert.throws(
+      () => buildSite({ dbPath, outDir }),
+      /does_not_exist\.webp/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
