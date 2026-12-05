@@ -1,0 +1,115 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  DEFAULT_DB_PATH,
+  ROOT_DIR,
+  getAllCategories,
+  getAllRecipes,
+  getAllTags,
+  getRelatedRecipes,
+  openDb,
+} from "./db.mjs";
+import { renderExplorePage } from "../src/templates/explore.mjs";
+import { renderRecipePage } from "../src/templates/recipe.mjs";
+
+export function buildSite({
+  dbPath = DEFAULT_DB_PATH,
+  outDir = path.join(ROOT_DIR, "dist"),
+  imagesDir = path.join(ROOT_DIR, "images"),
+  srcDir = path.join(ROOT_DIR, "src"),
+} = {}) {
+  const db = openDb(dbPath);
+  let recipes;
+  let categories;
+  let tags;
+  let relatedMap;
+
+  try {
+    recipes = getAllRecipes(db);
+    categories = getAllCategories(db);
+    tags = getAllTags(db);
+
+    for (const recipe of recipes) {
+      if (!recipe.slug || !recipe.title || !recipe.category) {
+        throw new Error(`Invalid recipe record (id=${recipe.id}): missing required fields.`);
+      }
+      const imageFile = path.join(imagesDir, recipe.imagePath);
+      if (!existsSync(imageFile)) {
+        throw new Error(
+          `Recipe "${recipe.slug}" references missing image file "${recipe.imagePath}" (expected at ${imageFile}).`,
+        );
+      }
+    }
+
+    relatedMap = new Map(
+      recipes.map((recipe) => [recipe.slug, getRelatedRecipes(db, recipe, 3)]),
+    );
+  } finally {
+    db.close();
+  }
+
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(path.join(outDir, "recipes"), { recursive: true });
+
+  const searchIndex = recipes.map((recipe) => ({
+    slug: recipe.slug,
+    title: recipe.title,
+    summary: recipe.summary,
+    category: recipe.category,
+    cuisine: recipe.cuisine,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    totalMinutes: recipe.totalMinutes,
+    servings: recipe.servings,
+    calories: recipe.calories,
+    tags: recipe.tags,
+    ingredients: recipe.ingredients,
+    createdAt: recipe.createdAt,
+  }));
+
+  const searchIndexJson = JSON.stringify(searchIndex, null, 2);
+  writeFileSync(path.join(outDir, "search-index.json"), searchIndexJson, "utf8");
+
+  const exploreHtml = renderExplorePage({
+    recipes,
+    categories,
+    tags,
+    searchIndexJson,
+  });
+  writeFileSync(path.join(outDir, "index.html"), exploreHtml, "utf8");
+
+  const pages = ["index.html"];
+  for (const recipe of recipes) {
+    const html = renderRecipePage({
+      recipe,
+      relatedRecipes: relatedMap.get(recipe.slug) ?? [],
+    });
+    const relPage = path.join("recipes", `${recipe.slug}.html`);
+    writeFileSync(path.join(outDir, relPage), html, "utf8");
+    pages.push(relPage);
+  }
+
+  cpSync(path.join(srcDir, "styles"), path.join(outDir, "styles"), {
+    recursive: true,
+  });
+  cpSync(path.join(srcDir, "client"), path.join(outDir, "client"), {
+    recursive: true,
+  });
+  cpSync(imagesDir, path.join(outDir, "images"), { recursive: true });
+  writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
+
+  return { recipeCount: recipes.length, pages };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const result = buildSite();
+  console.log(`Built ${result.recipeCount} recipes (${result.pages.length} HTML pages) into dist/`);
+}
