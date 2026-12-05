@@ -32,6 +32,14 @@ test("createRecipeFromInput inserts recipe, updates seed.sql, and rebuilds dist/
       seedPath: DEFAULT_SEED_PATH,
     });
 
+    let initialCount;
+    const beforeDb = openDb(dbPath);
+    try {
+      initialCount = getAllRecipes(beforeDb).length;
+    } finally {
+      beforeDb.close();
+    }
+
     const created = createRecipeFromInput(
       {
         title: "Garlic Herb Flatbread",
@@ -69,7 +77,7 @@ test("createRecipeFromInput inserts recipe, updates seed.sql, and rebuilds dist/
     const db1 = openDb(dbPath);
     const db2 = openDb(rebuiltDbPath);
     try {
-      assert.equal(getAllRecipes(db1).length, 4);
+      assert.equal(getAllRecipes(db1).length, initialCount + 1);
       assert.deepEqual(getAllRecipes(db1), getAllRecipes(db2));
     } finally {
       db1.close();
@@ -92,6 +100,14 @@ test("rejects duplicate slug, missing image, empty ingredients/steps, and invali
       schemaPath: DEFAULT_SCHEMA_PATH,
       seedPath: DEFAULT_SEED_PATH,
     });
+
+    let initialCount;
+    const beforeDb = openDb(dbPath);
+    try {
+      initialCount = getAllRecipes(beforeDb).length;
+    } finally {
+      beforeDb.close();
+    }
 
     const base = {
       title: "Valid Title",
@@ -132,7 +148,7 @@ test("rejects duplicate slug, missing image, empty ingredients/steps, and invali
 
     const db = openDb(dbPath);
     try {
-      assert.equal(getAllRecipes(db).length, 3);
+      assert.equal(getAllRecipes(db).length, initialCount);
     } finally {
       db.close();
     }

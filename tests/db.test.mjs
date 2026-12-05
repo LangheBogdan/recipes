@@ -24,7 +24,7 @@ function makeTempDir() {
   return mkdtempSync(path.join(tmpdir(), "recipes-db-test-"));
 }
 
-test("schema and seed migrate all 3 existing recipes accurately", () => {
+test("schema and seed load all committed recipes accurately", () => {
   const dir = makeTempDir();
   try {
     const dbPath = path.join(dir, "recipes.sqlite");
@@ -37,14 +37,17 @@ test("schema and seed migrate all 3 existing recipes accurately", () => {
     const db = openDb(dbPath);
     try {
       const recipes = getAllRecipes(db);
-      assert.equal(recipes.length, 3);
+      assert.ok(recipes.length >= 4);
 
-      const slugs = recipes.map((r) => r.slug).sort();
-      assert.deepEqual(slugs, [
+      const slugs = recipes.map((r) => r.slug);
+      for (const expectedSlug of [
         "blueberry-lime-mint-fizz",
+        "creamed-spinach",
         "honey-glazed-chicken-thighs",
         "pancakes",
-      ]);
+      ]) {
+        assert.ok(slugs.includes(expectedSlug), `Missing slug ${expectedSlug}`);
+      }
 
       const pancakes = getRecipeBySlug(db, "pancakes");
       assert.ok(pancakes);
@@ -69,16 +72,30 @@ test("schema and seed migrate all 3 existing recipes accurately", () => {
       assert.equal(fizz.ingredients.length, 5);
       assert.equal(fizz.steps.length, 5);
 
-      assert.deepEqual(getAllCategories(db), ["Breakfast", "Dinner", "Drinks"]);
+      const spinach = getRecipeBySlug(db, "creamed-spinach");
+      assert.ok(spinach);
+      assert.equal(spinach.category, "Sides");
+      assert.equal(spinach.prepMinutes, 15);
+      assert.equal(spinach.cookMinutes, 10);
+      assert.equal(spinach.servings, "4 servings");
+      assert.equal(spinach.ingredients.length, 7);
+      assert.equal(spinach.steps.length, 3);
+      assert.equal(spinach.imagePath, "creamed_spinach.webp");
+
+      const categories = getAllCategories(db);
+      for (const expectedCat of ["Breakfast", "Dinner", "Drinks", "Sides"]) {
+        assert.ok(categories.includes(expectedCat), `Missing category ${expectedCat}`);
+      }
       const tagNames = getAllTags(db).map((t) => t.name);
       assert.ok(tagNames.includes("Quick & Easy"));
       assert.ok(tagNames.includes("Sweet"));
       assert.ok(tagNames.includes("Roasted"));
+      assert.ok(tagNames.includes("Vegetarian"));
 
       const related = getRelatedRecipes(db, pancakes, 3);
-      assert.equal(related.length, 2);
+      assert.equal(related.length, Math.min(3, recipes.length - 1));
       assert.ok(related.every((r) => r.slug !== pancakes.slug));
-      assert.equal(related[0].slug, "blueberry-lime-mint-fizz");
+      assert.equal(related[0].slug, "creamed-spinach");
     } finally {
       db.close();
     }

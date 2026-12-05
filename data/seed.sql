@@ -5,7 +5,8 @@ BEGIN TRANSACTION;
 INSERT INTO recipes (id, slug, title, summary, description, category, cuisine, prep_minutes, cook_minutes, servings, calories, image_path, image_alt, image_width, image_height, created_at) VALUES
   (1, 'pancakes', 'Pancakes', 'Classic fluffy golden pancakes for a warm breakfast or brunch.', 'Classic fluffy pancakes made with simple ingredients like flour, milk, and eggs. These pancakes are light, tender, and perfect for a hearty breakfast or brunch. Cooked in a skillet until golden brown, they pair wonderfully with maple syrup, fresh berries, or a dollop of butter.', 'Breakfast', NULL, 10, 15, '4 servings', NULL, 'pancakes_in_skillet_and_plate.webp', 'Overhead flat-lay food photography of freshly cooked fluffy golden pancakes in a hot skillet and stacked on a warm stoneware plate next to it, with a porous, aerated texture from baking powder, evenly browned on both sides.', 1200, 896, '2026-11-10 09:00:00'),
   (2, 'honey-glazed-chicken-thighs', 'Honey Glazed Chicken Thighs', 'Crispy roasted chicken glazed with honey, citrus, pistachios, and feta.', 'Juicy chicken thighs and drumsticks pan-fried to a golden crisp, then roasted with aromatic oregano, sweet red onions, and bright orange citrus. A drizzle of runny honey creates a sticky glaze that balances perfectly with the tangy squeeze of fresh orange juice. Finished with quartered cherry tomatoes, crunchy pistachios, and crumbled feta cheese, this dish offers a delightful mix of sweet, savory, and tangy flavors in every bite.', 'Dinner', 'Mediterranean', 15, 55, '4 servings', NULL, 'honey_glazed_chicken_thighs_baking.webp', 'Honey Glazed Chicken Thighs', 1200, 896, '2026-11-12 18:00:00'),
-  (3, 'blueberry-lime-mint-fizz', 'Blueberry Lime Mint Fizz', 'Sparkling muddled blueberry, lime, and fresh mint refresher.', 'A refreshing and vibrant drink made by muddling fresh blueberries, mint leaves, and zesty lime juice, then topped with ice and sparkling water. The burst of effervescent bubbles combined with the sweet-tart blueberry and cool mint creates a light and invigorating fizz, perfect for a hot day or as a palate-cleansing accompaniment to any meal.', 'Drinks', NULL, 5, 0, '2 glasses', NULL, 'blueberry_lime_mint_fizz.webp', 'Professional food and beverage photography of a refreshing Blueberry Lime Mint Fizz in a tall highball glass, vibrant purple-red gradient sparkling liquid, filled with crushed ice, fresh plump blueberries, thin green lime wheels, and bright green mint sprigs, tiny effervescent bubbles rising to the top, condensation droplets on the glass.', 1200, 896, '2026-11-14 14:00:00');
+  (3, 'blueberry-lime-mint-fizz', 'Blueberry Lime Mint Fizz', 'Sparkling muddled blueberry, lime, and fresh mint refresher.', 'A refreshing and vibrant drink made by muddling fresh blueberries, mint leaves, and zesty lime juice, then topped with ice and sparkling water. The burst of effervescent bubbles combined with the sweet-tart blueberry and cool mint creates a light and invigorating fizz, perfect for a hot day or as a palate-cleansing accompaniment to any meal.', 'Drinks', NULL, 5, 0, '2 glasses', NULL, 'blueberry_lime_mint_fizz.webp', 'Professional food and beverage photography of a refreshing Blueberry Lime Mint Fizz in a tall highball glass, vibrant purple-red gradient sparkling liquid, filled with crushed ice, fresh plump blueberries, thin green lime wheels, and bright green mint sprigs, tiny effervescent bubbles rising to the top, condensation droplets on the glass.', 1200, 896, '2026-11-14 14:00:00'),
+  (4, 'creamed-spinach', 'Creamed Spinach', 'Velvety winter side dish of blanched spinach folded into reduced garlic-and-onion cream with freshly grated nutmeg.', 'This delicious winter side dish by chef Josh Emett folds blanched, roughly chopped spinach into gently sweated onion, microplaned garlic, and thick reduced cream, finished with freshly grated nutmeg and sea salt. It pairs effortlessly with any meat dish and is especially good alongside steak.', 'Sides', NULL, 15, 10, '4 servings', NULL, 'creamed_spinach.webp', 'Editorial food photography of warm Creamed Spinach in a rustic speckled stoneware bowl on a natural linen napkin and wooden table, deep green chopped spinach bound in velvety ivory cream topped with freshly grated nutmeg, with a vintage spoon and whole nutmeg nearby.', 1200, 896, '2026-12-05 06:38:05');
 
 INSERT INTO ingredients (id, recipe_id, position, item_text) VALUES
   (1, 1, 1, '250g Type-45 flour.'),
@@ -27,7 +28,14 @@ INSERT INTO ingredients (id, recipe_id, position, item_text) VALUES
   (17, 3, 2, '8 to 10 fresh mint leaves.'),
   (18, 3, 3, '2 to 3 teaspoons fresh lime juice.'),
   (19, 3, 4, '1/2 cup ice or more, as desired.'),
-  (20, 3, 5, '20 ounces sparkling water.');
+  (20, 3, 5, '20 ounces sparkling water.'),
+  (21, 4, 1, '1 lb (450 g) spinach, washed and trimmed.'),
+  (22, 4, 2, '2 tbsp (30 g) butter.'),
+  (23, 4, 3, '1/4 onion, finely chopped (brunoise).'),
+  (24, 4, 4, '2 cloves garlic, microplaned.'),
+  (25, 4, 5, '1 1/2 cups (360 ml) cream, plus extra if needed.'),
+  (26, 4, 6, '1 whole nutmeg, freshly grated (to taste).'),
+  (27, 4, 7, 'Sea salt to taste.');
 
 INSERT INTO steps (id, recipe_id, position, title, instruction) VALUES
   (1, 1, 1, 'Mix Dry Ingredients', 'In the bowl of a mixer, combine the flour, sugar, baking powder, and salt.'),
@@ -54,7 +62,10 @@ INSERT INTO steps (id, recipe_id, position, title, instruction) VALUES
   (22, 3, 2, NULL, 'Mash with a wooden spoon or pestle to release the flavors. (In bartending, this is called muddling.)'),
   (23, 3, 3, NULL, 'Add ice to each glass and fill with the sparkling water.'),
   (24, 3, 4, NULL, 'Stir gently, and add more lime or mint as needed.'),
-  (25, 3, 5, NULL, 'Serve immediately.');
+  (25, 3, 5, NULL, 'Serve immediately.'),
+  (26, 4, 1, 'Blanch the Spinach', 'Bring a large pot of water to the boil, add the spinach and blanch for 30 seconds. Tip into a colander and chill under cold running water, then squeeze thoroughly to get rid of all moisture. Once dry, chop roughly.'),
+  (27, 4, 2, 'Cook the Cream Base', 'Melt the butter in a pot over a medium heat, add the onion and garlic and sweat down until soft but not coloured, about 3 minutes. Add the cream, bring to a simmer and reduce until thick, 2 to 3 minutes. Finally, add the spinach and cook, stirring, until completely bound together.'),
+  (28, 4, 3, 'Season and Adjust', 'Finish by seasoning with grated nutmeg and sea salt. Stir in a little more cream if the consistency needs adjusting.');
 
 INSERT INTO tags (id, slug, name) VALUES
   (1, 'quick-and-easy', 'Quick & Easy'),
@@ -62,7 +73,9 @@ INSERT INTO tags (id, slug, name) VALUES
   (3, 'roasted', 'Roasted'),
   (4, 'savory', 'Savory'),
   (5, 'refreshing', 'Refreshing'),
-  (6, 'no-cook', 'No-Cook');
+  (6, 'no-cook', 'No-Cook'),
+  (7, 'vegetarian', 'Vegetarian'),
+  (8, 'winter', 'Winter');
 
 INSERT INTO recipe_tags (recipe_id, tag_id) VALUES
   (1, 1),
@@ -71,6 +84,10 @@ INSERT INTO recipe_tags (recipe_id, tag_id) VALUES
   (2, 4),
   (3, 1),
   (3, 5),
-  (3, 6);
+  (3, 6),
+  (4, 1),
+  (4, 4),
+  (4, 7),
+  (4, 8);
 
 COMMIT;

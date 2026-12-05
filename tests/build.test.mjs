@@ -14,6 +14,7 @@ import {
   DEFAULT_DB_PATH,
   DEFAULT_SCHEMA_PATH,
   DEFAULT_SEED_PATH,
+  getAllRecipes,
   openDb,
   insertRecipe,
 } from "../scripts/db.mjs";
@@ -41,9 +42,18 @@ test("buildSite generates complete static dist/ with valid search-index.json and
   const dir = makeTempDir();
   try {
     const outDir = path.join(dir, "dist");
+    const db = openDb(DEFAULT_DB_PATH);
+    let recipes;
+    try {
+      recipes = getAllRecipes(db);
+    } finally {
+      db.close();
+    }
+
     const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
 
-    assert.equal(result.recipeCount, 3);
+    assert.equal(result.recipeCount, recipes.length);
+    assert.ok(recipes.length >= 4);
     assert.ok(existsSync(path.join(outDir, "index.html")));
     assert.ok(existsSync(path.join(outDir, ".nojekyll")));
     assert.ok(existsSync(path.join(outDir, "search-index.json")));
@@ -54,24 +64,20 @@ test("buildSite generates complete static dist/ with valid search-index.json and
     assert.ok(existsSync(path.join(outDir, "client", "recipe.js")));
 
     const recipePages = readdirSync(path.join(outDir, "recipes")).sort();
-    assert.deepEqual(recipePages, [
-      "blueberry-lime-mint-fizz.html",
-      "honey-glazed-chicken-thighs.html",
-      "pancakes.html",
-    ]);
+    const expectedPages = recipes.map((r) => `${r.slug}.html`).sort();
+    assert.deepEqual(recipePages, expectedPages);
 
     const index = JSON.parse(
       readFileSync(path.join(outDir, "search-index.json"), "utf8"),
     );
-    assert.equal(index.length, 3);
+    assert.equal(index.length, recipes.length);
     assert.ok(index.every((r) => typeof r.slug === "string" && Array.isArray(r.ingredients)));
 
-    for (const img of [
-      "pancakes_in_skillet_and_plate.webp",
-      "honey_glazed_chicken_thighs_baking.webp",
-      "blueberry_lime_mint_fizz.webp",
-    ]) {
-      assert.ok(existsSync(path.join(outDir, "images", img)), `Missing ${img}`);
+    for (const recipe of recipes) {
+      assert.ok(
+        existsSync(path.join(outDir, "images", recipe.imagePath)),
+        `Missing ${recipe.imagePath}`,
+      );
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -82,10 +88,10 @@ test("no generated HTML contains root-absolute URLs and all local href/src targe
   const dir = makeTempDir();
   try {
     const outDir = path.join(dir, "dist");
-    buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
+    const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
 
     const htmlFiles = collectHtmlFiles(outDir);
-    assert.equal(htmlFiles.length, 4);
+    assert.equal(htmlFiles.length, result.recipeCount + 1);
 
     const attrRe = /\b(?:href|src)="([^"]+)"/g;
     for (const file of htmlFiles) {
