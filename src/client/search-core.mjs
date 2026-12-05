@@ -134,8 +134,13 @@ export function parseExploreParams(search) {
   return { query, category, tag, sort, explicitSort };
 }
 
-export function buildExploreSearch(state = {}) {
-  const params = new URLSearchParams();
+export function buildExploreSearch(state = {}, existingSearch = "") {
+  const params = new URLSearchParams(existingSearch ?? "");
+  params.delete("q");
+  params.delete("category");
+  params.delete("tag");
+  params.delete("sort");
+
   const query = String(state.query ?? "").trim();
   const category = String(state.category ?? "").trim();
   const tag = String(state.tag ?? "").trim();

@@ -1,5 +1,11 @@
 import { icons } from "./icons.mjs";
 import { escapeHtml, formatMinutes, renderLayout } from "./layout.mjs";
+import {
+  buildRecipeJsonLd,
+  renderSeoHead,
+  toAbsoluteUrl,
+} from "./seo.mjs";
+import { getSiteConfig } from "../site-config.mjs";
 
 function renderQuickSpecs(recipe) {
   const items = [];
@@ -95,7 +101,11 @@ ${cards}
       </section>`;
 }
 
-export function renderRecipePage({ recipe, relatedRecipes = [] }) {
+export function renderRecipePage({
+  recipe,
+  relatedRecipes = [],
+  siteConfig = getSiteConfig(),
+}) {
   const heroSrc = `../images/${encodeURIComponent(recipe.imagePath)}`;
 
   const kickerTags =
@@ -147,7 +157,13 @@ export function renderRecipePage({ recipe, relatedRecipes = [] }) {
     .join("\n");
 
   const bodyHtml = `    <main class="page-main page-main--recipe">
-      <article class="recipe-hero">
+      <article
+        class="recipe-hero"
+        data-recipe-article
+        data-recipe-slug="${escapeHtml(recipe.slug)}"
+        data-recipe-title="${escapeHtml(recipe.title)}"
+        data-recipe-category="${escapeHtml(recipe.category)}"
+      >
         <div class="recipe-hero__frame">
           <img
             class="recipe-hero__img"
@@ -250,12 +266,40 @@ ${renderRelatedSection(relatedRecipes)}
       <div class="sr-only" aria-live="polite" data-live-status></div>
     </main>`;
 
+  const pageTitle = `${recipe.title} — Recipes by LBL`;
+  const canonicalUrl = toAbsoluteUrl(
+    siteConfig.siteUrl,
+    `recipes/${encodeURIComponent(recipe.slug)}.html`,
+  );
+  const seoHtml = renderSeoHead({
+    title: pageTitle,
+    description: recipe.summary,
+    canonicalUrl,
+    ogType: "article",
+    imageUrl: toAbsoluteUrl(
+      siteConfig.siteUrl,
+      `images/${encodeURIComponent(recipe.imagePath)}`,
+    ),
+    imageAlt: recipe.imageAlt,
+    imageWidth: recipe.imageWidth,
+    imageHeight: recipe.imageHeight,
+    siteName: siteConfig.siteName,
+    jsonLd: buildRecipeJsonLd({
+      recipe,
+      siteUrl: siteConfig.siteUrl,
+      siteName: siteConfig.siteName,
+    }),
+    googleSiteVerification: siteConfig.googleSiteVerification,
+  });
+
   return renderLayout({
-    title: `${recipe.title} — Recipes by LBL`,
+    title: pageTitle,
     description: recipe.summary,
     assetBase: "../",
     bodyHtml,
     scriptPath: "client/recipe.js",
     navMode: "recipe",
+    seoHtml,
+    gaMeasurementId: siteConfig.gaMeasurementId,
   });
 }

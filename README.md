@@ -53,3 +53,10 @@ Opens the generated static site locally at `http://127.0.0.1:4173/`.
 ### Firebase Hosting (Optional Alternative)
 
 Point `firebase.json` `hosting.public` to `dist` and run `npm run build && firebase deploy --only hosting`.
+
+## SEO & Google Analytics (GA4)
+
+- **Automatic SEO at build time**: Every `npm run build` generates canonical URLs, Open Graph / Twitter Cards, Schema.org `Recipe` + `WebSite`/`ItemList` JSON-LD, `dist/sitemap.xml`, and `dist/robots.txt`.
+- **Enable GA4**: Set Repository Variable `GA_MEASUREMENT_ID` (`G-XXXXXXXXXX`) under **Settings → Secrets and variables → Actions → Variables** (or set `DEFAULT_GA_MEASUREMENT_ID` in `src/site-config.mjs`). Tracking is disabled on `localhost` / `127.0.0.1` unless `?debug_analytics=1` is appended, and ships with Google Consent Mode v2 (`analytics_storage: "denied"` by default until accepted).
+- **Custom GA4 events**: `search` (`search_term`, `results_count`, `zero_results`), `filter_recipes`, `select_recipe`, `recipe_start_cooking`, `recipe_complete`, `recipe_share`, and `recipe_print`.
+- **Google Search Console**: Optionally set Repository Variable `GOOGLE_SITE_VERIFICATION` and submit `https://langhebogdan.github.io/recipes/sitemap.xml`.

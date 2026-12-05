@@ -19,12 +19,15 @@ import {
 } from "./db.mjs";
 import { renderExplorePage } from "../src/templates/explore.mjs";
 import { renderRecipePage } from "../src/templates/recipe.mjs";
+import { renderRobotsTxt, renderSitemapXml } from "../src/templates/seo.mjs";
+import { getSiteConfig } from "../src/site-config.mjs";
 
 export function buildSite({
   dbPath = DEFAULT_DB_PATH,
   outDir = path.join(ROOT_DIR, "dist"),
   imagesDir = path.join(ROOT_DIR, "images"),
   srcDir = path.join(ROOT_DIR, "src"),
+  siteConfig = getSiteConfig(),
 } = {}) {
   const db = openDb(dbPath);
   let recipes;
@@ -83,6 +86,7 @@ export function buildSite({
     categories,
     tags,
     searchIndexJson,
+    siteConfig,
   });
   writeFileSync(path.join(outDir, "index.html"), exploreHtml, "utf8");
 
@@ -91,11 +95,23 @@ export function buildSite({
     const html = renderRecipePage({
       recipe,
       relatedRecipes: relatedMap.get(recipe.slug) ?? [],
+      siteConfig,
     });
     const relPage = path.join("recipes", `${recipe.slug}.html`);
     writeFileSync(path.join(outDir, relPage), html, "utf8");
     pages.push(relPage);
   }
+
+  writeFileSync(
+    path.join(outDir, "sitemap.xml"),
+    renderSitemapXml({ recipes, siteUrl: siteConfig.siteUrl }),
+    "utf8",
+  );
+  writeFileSync(
+    path.join(outDir, "robots.txt"),
+    renderRobotsTxt({ siteUrl: siteConfig.siteUrl }),
+    "utf8",
+  );
 
   cpSync(path.join(srcDir, "styles"), path.join(outDir, "styles"), {
     recursive: true,

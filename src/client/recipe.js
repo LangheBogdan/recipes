@@ -1,4 +1,24 @@
+import { initAnalytics, trackEvent } from "./analytics.mjs";
+
 function initRecipePage() {
+  initAnalytics();
+
+  const article = document.querySelector("[data-recipe-article]");
+  const recipeMeta = {
+    recipe_slug: article?.getAttribute("data-recipe-slug") || "",
+    recipe_title: article?.getAttribute("data-recipe-title") || document.title,
+    recipe_category: article?.getAttribute("data-recipe-category") || "",
+  };
+
+  let startedCooking = false;
+  let completedRecipe = false;
+
+  function markStarted(trigger) {
+    if (startedCooking) return;
+    startedCooking = true;
+    trackEvent("recipe_start_cooking", { ...recipeMeta, trigger });
+  }
+
   const checkboxes = document.querySelectorAll("[data-ingredient-check]");
   for (const checkbox of checkboxes) {
     checkbox.addEventListener("change", () => {
@@ -6,10 +26,13 @@ function initRecipePage() {
       if (item) {
         item.classList.toggle("is-checked", checkbox.checked);
       }
+      if (checkbox.checked) {
+        markStarted("ingredient");
+      }
     });
   }
 
-  const stepButtons = document.querySelectorAll("[data-step-item]");
+  const stepButtons = [...document.querySelectorAll("[data-step-item]")];
   for (const btn of stepButtons) {
     btn.addEventListener("click", () => {
       const nextPressed = btn.getAttribute("aria-pressed") !== "true";
@@ -18,12 +41,27 @@ function initRecipePage() {
       if (item) {
         item.classList.toggle("is-done", nextPressed);
       }
+      if (nextPressed) {
+        markStarted("step");
+        if (
+          !completedRecipe &&
+          stepButtons.length > 0 &&
+          stepButtons.every((b) => b.getAttribute("aria-pressed") === "true")
+        ) {
+          completedRecipe = true;
+          trackEvent("recipe_complete", {
+            ...recipeMeta,
+            steps_count: stepButtons.length,
+          });
+        }
+      }
     });
   }
 
   const printBtn = document.querySelector("[data-print-btn]");
   if (printBtn) {
     printBtn.addEventListener("click", () => {
+      trackEvent("recipe_print", recipeMeta);
       window.print();
     });
   }
@@ -104,6 +142,7 @@ function initRecipePage() {
       if (typeof navigator.share === "function") {
         try {
           await navigator.share(shareData);
+          trackEvent("recipe_share", { ...recipeMeta, method: "web_share" });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
@@ -112,6 +151,7 @@ function initRecipePage() {
 
       try {
         await navigator.clipboard.writeText(window.location.href);
+        trackEvent("recipe_share", { ...recipeMeta, method: "clipboard" });
         showToast("Link copied");
       } catch {
         showToast("Copy link from address bar");

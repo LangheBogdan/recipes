@@ -26,10 +26,13 @@ export function renderLayout({
   scriptPath,
   navMode = "explore",
   totalRecipes = null,
+  seoHtml = "",
+  gaMeasurementId = "",
 }) {
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
   const homeHref = `${assetBase}index.html`;
+  const hasAnalytics = Boolean(gaMeasurementId);
 
   const navRight =
     navMode === "explore" && totalRecipes !== null
@@ -40,12 +43,44 @@ export function renderLayout({
     ? `\n    <script type="module" src="${assetBase}${scriptPath}"></script>`
     : "";
 
+  const seoBlock = seoHtml ? `\n${seoHtml}` : "";
+  const bodyAttrs = hasAnalytics
+    ? ` data-ga-id="${escapeHtml(gaMeasurementId)}"`
+    : "";
+
+  const footerActions = hasAnalytics
+    ? `<div class="site-footer__actions">
+          <button type="button" class="site-footer__btn" data-consent-open>Privacy</button>
+          <a href="${homeHref}">All Recipes</a>
+        </div>`
+    : `<a href="${homeHref}">All Recipes</a>`;
+
+  const consentBanner = hasAnalytics
+    ? `\n    <aside
+      class="consent-banner"
+      role="region"
+      aria-label="Analytics preferences"
+      data-consent-banner
+      hidden
+    >
+      <div class="consent-banner__inner">
+        <p class="consent-banner__text">
+          We use Google Analytics to see which recipes are visited and searched. No ads or cross-site tracking.
+        </p>
+        <div class="consent-banner__actions">
+          <button type="button" class="btn-ghost" data-consent-decline>Decline</button>
+          <button type="button" class="btn-primary" data-consent-accept>Accept</button>
+        </div>
+      </div>
+    </aside>`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="${safeDesc}" />
+    <meta name="description" content="${safeDesc}" />${seoBlock}
     <link
       rel="icon"
       type="image/svg+xml"
@@ -61,7 +96,7 @@ export function renderLayout({
     <link rel="stylesheet" href="${assetBase}styles/styles.css" />
     <title>${safeTitle}</title>
   </head>
-  <body>
+  <body${bodyAttrs}>
     <header class="site-header">
       <div class="site-header__inner">
         <a class="site-brand" href="${homeHref}">
@@ -77,9 +112,9 @@ ${bodyHtml}
     <footer class="site-footer">
       <div class="site-footer__inner">
         <p>&copy; 2026 Recipes by LBL</p>
-        <a href="${homeHref}">All Recipes</a>
+        ${footerActions}
       </div>
-    </footer>${scriptTag}
+    </footer>${consentBanner}${scriptTag}
   </body>
 </html>
 `;

@@ -1,5 +1,11 @@
 import { icons } from "./icons.mjs";
 import { escapeHtml, formatMinutes, renderLayout } from "./layout.mjs";
+import {
+  buildExploreJsonLd,
+  renderSeoHead,
+  toAbsoluteUrl,
+} from "./seo.mjs";
+import { getSiteConfig } from "../site-config.mjs";
 
 function renderRecipeCard(recipe, index) {
   const href = `./recipes/${encodeURIComponent(recipe.slug)}.html`;
@@ -64,7 +70,14 @@ function renderRecipeCard(recipe, index) {
             </div>
           </div>
           <footer class="recipe-card__footer">
-            <a class="recipe-card__link" href="${href}">
+            <a
+              class="recipe-card__link"
+              href="${href}"
+              data-recipe-link
+              data-recipe-slug="${escapeHtml(recipe.slug)}"
+              data-recipe-title="${escapeHtml(recipe.title)}"
+              data-recipe-category="${escapeHtml(recipe.category)}"
+            >
               <span>View Recipe</span>
               ${icons.arrowRight}
             </a>
@@ -77,6 +90,7 @@ export function renderExplorePage({
   categories,
   tags,
   searchIndexJson,
+  siteConfig = getSiteConfig(),
 }) {
   const safeEmbeddedJson = searchIndexJson.replace(/</g, "\\u003c");
   const totalCount = recipes.length;
@@ -196,14 +210,42 @@ ${cardsHtml}
       <script id="recipe-index-data" type="application/json">${safeEmbeddedJson}</script>
     </main>`;
 
+  const pageTitle = "Recipes by LBL — Explore";
+  const pageDescription =
+    "Personal collection of tested culinary recipes with instant search and filtering.";
+  const leadRecipe = recipes[0] ?? null;
+  const seoHtml = renderSeoHead({
+    title: pageTitle,
+    description: pageDescription,
+    canonicalUrl: toAbsoluteUrl(siteConfig.siteUrl, ""),
+    ogType: "website",
+    imageUrl: leadRecipe
+      ? toAbsoluteUrl(
+          siteConfig.siteUrl,
+          `images/${encodeURIComponent(leadRecipe.imagePath)}`,
+        )
+      : null,
+    imageAlt: leadRecipe?.imageAlt ?? null,
+    imageWidth: leadRecipe?.imageWidth ?? null,
+    imageHeight: leadRecipe?.imageHeight ?? null,
+    siteName: siteConfig.siteName,
+    jsonLd: buildExploreJsonLd({
+      recipes,
+      siteUrl: siteConfig.siteUrl,
+      siteName: siteConfig.siteName,
+    }),
+    googleSiteVerification: siteConfig.googleSiteVerification,
+  });
+
   return renderLayout({
-    title: "Recipes by LBL — Explore",
-    description:
-      "Personal collection of tested culinary recipes with instant search and filtering.",
+    title: pageTitle,
+    description: pageDescription,
     assetBase: "./",
     bodyHtml,
     scriptPath: "client/explore.js",
     navMode: "explore",
     totalRecipes: totalCount,
+    seoHtml,
+    gaMeasurementId: siteConfig.gaMeasurementId,
   });
 }

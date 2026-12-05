@@ -311,4 +311,11 @@ test("URL params round-trip preserves filters and omits defaults", () => {
     sort: "relevance",
     explicitSort: false,
   });
+
+  // Preserve non-explore parameters (e.g. UTM campaign tags)
+  const withUtm = buildExploreSearch(
+    { query: "spinach", category: "", tag: "", sort: "relevance" },
+    "?utm_source=google&utm_medium=organic&q=old",
+  );
+  assert.equal(withUtm, "?utm_source=google&utm_medium=organic&q=spinach");
 });

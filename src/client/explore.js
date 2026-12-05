@@ -3,6 +3,11 @@ import {
   parseExploreParams,
   buildExploreSearch,
 } from "./search-core.mjs";
+import {
+  createSearchTracker,
+  initAnalytics,
+  trackEvent,
+} from "./analytics.mjs";
 
 async function loadIndex() {
   const embedded = document.getElementById("recipe-index-data");
@@ -54,6 +59,12 @@ async function initExplore() {
 
   const recipes = await loadIndex();
   const state = parseExploreParams(window.location.search);
+  let lastFilteredCount = recipes.length;
+
+  initAnalytics();
+  const searchTracker = createSearchTracker({
+    onTrack: (params) => trackEvent("search", params),
+  });
 
   function syncControls() {
     if (searchInput.value !== state.query) {
@@ -115,6 +126,7 @@ async function initExplore() {
 
     const total = recipes.length;
     const shown = filtered.length;
+    lastFilteredCount = shown;
     if (resultsCount) {
       const noun = total === 1 ? "recipe" : "recipes";
       resultsCount.textContent =
@@ -142,9 +154,12 @@ async function initExplore() {
       }
     }
 
-    const nextSearch = buildExploreSearch(state);
+    const nextSearch = buildExploreSearch(state, window.location.search);
     const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
-    window.history.replaceState(null, "", nextUrl);
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
   }
 
   searchInput.addEventListener("input", () => {
@@ -159,10 +174,19 @@ async function initExplore() {
       state.sort = "newest";
     }
     render();
+    searchTracker.schedule({
+      query: state.query,
+      resultsCount: lastFilteredCount,
+      category: state.category,
+      tag: state.tag,
+    });
   });
 
   searchInput.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    if (event.key === "Enter") {
+      searchTracker.flush();
+    } else if (event.key === "Escape") {
+      searchTracker.cancel();
       if (state.query) {
         state.query = "";
         if (state.sort === "relevance") state.sort = "newest";
@@ -175,6 +199,7 @@ async function initExplore() {
 
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
+      searchTracker.cancel();
       state.query = "";
       if (state.sort === "relevance") state.sort = "newest";
       render();
@@ -186,6 +211,13 @@ async function initExplore() {
     categorySelect.addEventListener("change", () => {
       state.category = categorySelect.value;
       render();
+      if (state.category) {
+        trackEvent("filter_recipes", {
+          filter_type: "category",
+          filter_value: state.category,
+          results_count: lastFilteredCount,
+        });
+      }
     });
   }
 
@@ -202,11 +234,19 @@ async function initExplore() {
       const chipTag = chip.getAttribute("data-tag-chip") ?? "";
       state.tag = chipTag && state.tag === chipTag ? "" : chipTag;
       render();
+      if (state.tag) {
+        trackEvent("filter_recipes", {
+          filter_type: "tag",
+          filter_value: chip.textContent?.trim() || state.tag,
+          results_count: lastFilteredCount,
+        });
+      }
     });
   }
 
   for (const btn of resetButtons) {
     btn.addEventListener("click", () => {
+      searchTracker.cancel();
       state.query = "";
       state.category = "";
       state.tag = "";
@@ -216,6 +256,18 @@ async function initExplore() {
       searchInput.focus();
     });
   }
+
+  grid.addEventListener("click", (event) => {
+    const link = event.target?.closest?.("[data-recipe-link]");
+    if (!link) return;
+    searchTracker.flush();
+    trackEvent("select_recipe", {
+      recipe_slug: link.getAttribute("data-recipe-slug") || "",
+      recipe_title: link.getAttribute("data-recipe-title") || "",
+      recipe_category: link.getAttribute("data-recipe-category") || "",
+      from_search: state.query.trim().length > 0,
+    });
+  });
 
   document.addEventListener("keydown", (event) => {
     if (
@@ -232,6 +284,15 @@ async function initExplore() {
   });
 
   render();
+  if (state.query.trim().length >= 2) {
+    searchTracker.schedule({
+      query: state.query,
+      resultsCount: lastFilteredCount,
+      category: state.category,
+      tag: state.tag,
+    });
+    searchTracker.flush();
+  }
 }
 
 initExplore();

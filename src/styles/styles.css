@@ -1068,6 +1068,72 @@ a:hover {
   color: var(--color-ink-2);
 }
 
+.site-footer__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.site-footer__btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+
+.site-footer__btn:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+/* Consent Banner (GA4 Consent Mode v2) */
+.consent-banner {
+  position: fixed;
+  inset: auto var(--space-md) var(--space-md) var(--space-md);
+  z-index: 40;
+  max-width: 44rem;
+  margin-inline: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+  box-shadow: 0 10px 30px rgb(45 32 27 / 0.12);
+}
+
+.consent-banner[hidden] {
+  display: none;
+}
+
+.consent-banner__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.consent-banner__text {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+
+.consent-banner__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .consent-banner__inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
 /* Responsive Breakpoints */
 @media (min-width: 640px) {
   .site-header__inner,
@@ -1124,7 +1190,8 @@ a:hover {
   .recipe-hero__actions,
   .related-section,
   .toast-region,
-  .toast {
+  .toast,
+  .consent-banner {
     display: none !important;
   }
 
