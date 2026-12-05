@@ -206,7 +206,9 @@ export function insertRecipe(db, input) {
       );
     });
 
-    const findTag = db.prepare("SELECT id FROM tags WHERE slug = ?");
+    const findTag = db.prepare(
+      "SELECT id FROM tags WHERE slug = ? OR lower(name) = lower(?)",
+    );
     const insertTag = db.prepare("INSERT INTO tags (slug, name) VALUES (?, ?)");
     const linkTag = db.prepare(
       "INSERT OR IGNORE INTO recipe_tags (recipe_id, tag_id) VALUES (?, ?)",
@@ -219,7 +221,7 @@ export function insertRecipe(db, input) {
       if (!name || !tagSlug || seenTagSlugs.has(tagSlug)) continue;
       seenTagSlugs.add(tagSlug);
 
-      let tagRow = findTag.get(tagSlug);
+      let tagRow = findTag.get(tagSlug, name);
       if (!tagRow) {
         const tagRes = insertTag.run(tagSlug, name);
         tagRow = { id: Number(tagRes.lastInsertRowid) };
