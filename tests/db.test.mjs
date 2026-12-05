@@ -16,6 +16,8 @@ import {
   getRecipeVariants,
   getRelatedRecipes,
   insertRecipe,
+  upsertRecipeTranslation,
+  assertCompleteTranslations,
   slugify,
 } from "../scripts/db.mjs";
 import { seedDatabase } from "../scripts/db-seed.mjs";
@@ -284,6 +286,276 @@ test("committed data/recipes.sqlite matches data/schema.sql + data/seed.sql with
     } finally {
       committedDb.close();
       rebuiltDb.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("translation tables hydrate Romanian recipes, exclude untranslated recipes, enforce UNIQUE(lang, slug), and cascade on delete", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "bilingual.sqlite");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db = openDb(dbPath);
+    try {
+      const r1 = insertRecipe(db, {
+        slug: "test-doughnuts-en",
+        title: "Test Doughnuts",
+        summary: "Fluffy test doughnuts.",
+        description: "Full English description.",
+        category: "Desserts",
+        cuisine: "Romanian",
+        difficulty: "Medium",
+        prepMinutes: 20,
+        cookMinutes: 15,
+        servings: "12 doughnuts",
+        calories: 320,
+        notes: "! Fry gently.\nDust with sugar.",
+        variantGroup: "test-doughnuts",
+        variantGroupTitle: "Test Doughnuts",
+        variantLabel: "Classic",
+        imagePath: "fluffy-romanian-doughnuts-gogosi.webp",
+        imageAlt: "Plate of doughnuts",
+        ingredients: [
+          { text: "2 cups flour", grams: "250 g all-purpose flour" },
+          { text: "1 lemon zest", grams: "1 lemon zest (5 g)" },
+        ],
+        steps: [
+          { title: "Mix Dough", instruction: "Knead until smooth." },
+          { title: "Fry", instruction: "Fry until golden." },
+        ],
+        tags: ["Sweet", "Vegetarian"],
+      });
+
+      const r2 = insertRecipe(db, {
+        slug: "untranslated-soup-en",
+        title: "Untranslated Soup",
+        summary: "English only soup.",
+        description: "No Romanian translation yet.",
+        category: "Dinner",
+        imagePath: "brown-bone-stock.webp",
+        imageAlt: "Soup bowl",
+        ingredients: [{ text: "1 cup stock", grams: "240 g stock" }],
+        steps: [{ title: null, instruction: "Simmer." }],
+        tags: ["Savory"],
+      });
+
+      upsertRecipeTranslation(db, r1.id, "ro", {
+        slug: "gogosi-de-test",
+        title: "Gogoși de test",
+        summary: "Gogoși pufoase cu făină și lămâie.",
+        description: "Descriere completă în română cu ă â î ș ț.",
+        category: "Deserturi",
+        cuisine: "Românească",
+        difficulty: "Mediu",
+        servings: "12 gogoși",
+        notes: "! Prăjește la foc potrivit.\nPudrează cu zahăr.",
+        variantGroupTitle: "Gogoși de test",
+        variantLabel: "Clasic",
+        imageAlt: "Farfurie cu gogoși",
+        ingredients: [
+          { text: "2 căni făină", grams: "250 g făină albă" },
+          { text: "Coaja de la 1 lămâie", grams: "Coaja de la 1 lămâie (5 g)" },
+        ],
+        steps: [
+          { title: "Frământă aluatul", instruction: "Frământă până devine elastic." },
+          { title: "Prăjește", instruction: "Prăjește până devin aurii." },
+        ],
+        tags: [
+          { canonicalSlug: "sweet", slug: "dulce", name: "Dulce" },
+          { canonicalSlug: "vegetarian", slug: "vegetarian", name: "Vegetarian" },
+        ],
+      });
+
+      const roRecipes = getAllRecipes(db, { lang: "ro" });
+      assert.ok(roRecipes.some((r) => r.slug === "gogosi-de-test"));
+      assert.ok(!roRecipes.some((r) => r.canonicalSlug === r2.slug));
+
+      const roDoughnuts = getRecipeBySlug(db, "gogosi-de-test", { lang: "ro" });
+      assert.ok(roDoughnuts);
+      assert.equal(roDoughnuts.lang, "ro");
+      assert.equal(roDoughnuts.title, "Gogoși de test");
+      assert.equal(roDoughnuts.category, "Deserturi");
+      assert.equal(roDoughnuts.canonicalSlug, "test-doughnuts-en");
+      assert.equal(roDoughnuts.canonicalCategory, "Desserts");
+      assert.deepEqual(roDoughnuts.alternateSlugs, { en: "test-doughnuts-en" });
+      assert.equal(roDoughnuts.ingredientItems[0].grams, "250 g făină albă");
+      assert.equal(roDoughnuts.steps[0].title, "Frământă aluatul");
+      assert.deepEqual(
+        roDoughnuts.tags.map((t) => t.name),
+        ["Dulce", "Vegetarian"],
+      );
+
+      const enDoughnuts = getRecipeBySlug(db, "test-doughnuts-en", { lang: "en" });
+      assert.equal(enDoughnuts.alternateSlugs.ro, "gogosi-de-test");
+
+      const enUntranslated = getRecipeBySlug(db, "untranslated-soup-en", { lang: "en" });
+      assert.equal(enUntranslated.alternateSlugs.ro, undefined);
+
+      // UNIQUE(lang, slug) constraint
+      assert.throws(() => {
+        upsertRecipeTranslation(db, r2.id, "ro", {
+          slug: "gogosi-de-test",
+          title: "Duplicat",
+          summary: "Duplicat",
+          description: "Duplicat",
+          category: "Cină",
+          imageAlt: "Supă",
+          ingredients: [{ text: "240 g supă", grams: "240 g supă" }],
+          steps: [{ title: null, instruction: "Fierbe." }],
+          tags: [{ canonicalSlug: "savory", slug: "sarat", name: "Sărat" }],
+        });
+      });
+
+      // Cascade delete removes all translation rows
+      db.prepare("DELETE FROM recipes WHERE id = ?").run(r1.id);
+      assert.equal(
+        db.prepare("SELECT COUNT(*) AS c FROM recipe_translations WHERE recipe_id = ?").get(r1.id).c,
+        0,
+      );
+      assert.equal(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS c FROM ingredient_translations WHERE ingredient_id NOT IN (SELECT id FROM ingredients)",
+          )
+          .get().c,
+        0,
+      );
+      assert.equal(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS c FROM step_translations WHERE step_id NOT IN (SELECT id FROM steps)",
+          )
+          .get().c,
+        0,
+      );
+    } finally {
+      db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("assertCompleteTranslations throws when a translated recipe is missing a child ingredient, step, or tag translation", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "partial.sqlite");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db = openDb(dbPath);
+    try {
+      const r1 = insertRecipe(db, {
+        slug: "partial-check-en",
+        title: "Partial Check",
+        summary: "Summary",
+        description: "Desc",
+        category: "Snacks",
+        imagePath: "pancakes_in_skillet_and_plate.webp",
+        imageAlt: "Alt",
+        ingredients: [{ text: "100 g oats", grams: "100 g oats" }],
+        steps: [{ title: null, instruction: "Mix." }],
+        tags: ["Quick & Easy"],
+      });
+
+      upsertRecipeTranslation(db, r1.id, "ro", {
+        slug: "verificare-partiala",
+        title: "Verificare parțială",
+        summary: "Rezumat",
+        description: "Descriere",
+        category: "Gustări",
+        imageAlt: "Alt RO",
+        ingredients: [{ text: "100 g ovăz", grams: "100 g ovăz" }],
+        steps: [{ title: null, instruction: "Amestecă." }],
+        tags: [{ canonicalSlug: "quick-easy", slug: "rapid-si-usor", name: "Rapid și ușor" }],
+      });
+
+      assert.doesNotThrow(() => assertCompleteTranslations(db, "ro"));
+
+      db.prepare(
+        "INSERT INTO ingredients (recipe_id, position, item_text, item_text_grams) VALUES (?, 2, 'Pinch of salt', '1 g salt')",
+      ).run(r1.id);
+
+      assert.throws(
+        () => assertCompleteTranslations(db, "ro"),
+        /missing.*ingredient.*translation/i,
+      );
+    } finally {
+      db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("dumpDatabase and seedDatabase round-trip preserves translation tables and Romanian diacritics", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath1 = path.join(dir, "db1.sqlite");
+    const dbPath2 = path.join(dir, "db2.sqlite");
+    const dumpedSeedPath = path.join(dir, "dumped.sql");
+
+    seedDatabase({
+      dbPath: dbPath1,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+
+    const db1 = openDb(dbPath1);
+    let expectedRo;
+    try {
+      const r = insertRecipe(db1, {
+        slug: "diacritics-roundtrip-en",
+        title: "Diacritics Roundtrip",
+        summary: "Summary",
+        description: "Desc",
+        category: "Desserts",
+        imagePath: "pancakes_in_skillet_and_plate.webp",
+        imageAlt: "Alt",
+        ingredients: [{ text: "1 cup flour", grams: "125 g flour" }],
+        steps: [{ title: "Bake", instruction: "Bake well." }],
+        tags: ["Sweet"],
+      });
+      upsertRecipeTranslation(db1, r.id, "ro", {
+        slug: "gogosi-pufoase-roundtrip",
+        title: "Gogoși pufoase — 'test'",
+        summary: "Cu făină, lămâie și scorțișoară.",
+        description: "Linia 1 cu ă â î ș ț.\nLinia 2 cu 'ghilimele'.",
+        category: "Deserturi",
+        imageAlt: "Gogoși calde",
+        ingredients: [{ text: "1 cană făină", grams: "125 g făină" }],
+        steps: [{ title: "Coacere", instruction: "Coace bine." }],
+        tags: [{ canonicalSlug: "sweet", slug: "dulce", name: "Dulce" }],
+      });
+
+      expectedRo = getRecipeBySlug(db1, "gogosi-pufoase-roundtrip", { lang: "ro" });
+      dumpDatabase(db1, dumpedSeedPath);
+    } finally {
+      db1.close();
+    }
+
+    seedDatabase({
+      dbPath: dbPath2,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: dumpedSeedPath,
+    });
+
+    const db2 = openDb(dbPath2);
+    try {
+      const actualRo = getRecipeBySlug(db2, "gogosi-pufoase-roundtrip", { lang: "ro" });
+      assert.deepEqual(actualRo, expectedRo);
+    } finally {
+      db2.close();
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

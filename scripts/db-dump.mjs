@@ -56,6 +56,22 @@ export function dumpDatabase(db, seedPath) {
   const recipeTags = db
     .prepare("SELECT * FROM recipe_tags ORDER BY recipe_id ASC, tag_id ASC")
     .all();
+  const recipeTranslations = db
+    .prepare(
+      "SELECT * FROM recipe_translations ORDER BY recipe_id ASC, lang ASC",
+    )
+    .all();
+  const ingredientTranslations = db
+    .prepare(
+      "SELECT * FROM ingredient_translations ORDER BY ingredient_id ASC, lang ASC",
+    )
+    .all();
+  const stepTranslations = db
+    .prepare("SELECT * FROM step_translations ORDER BY step_id ASC, lang ASC")
+    .all();
+  const tagTranslations = db
+    .prepare("SELECT * FROM tag_translations ORDER BY tag_id ASC, lang ASC")
+    .all();
 
   const sections = [
     "PRAGMA foreign_keys = ON;",
@@ -102,6 +118,41 @@ export function dumpDatabase(db, seedPath) {
     ),
     buildInsertBlock("tags", ["id", "slug", "name"], tags),
     buildInsertBlock("recipe_tags", ["recipe_id", "tag_id"], recipeTags),
+    buildInsertBlock(
+      "recipe_translations",
+      [
+        "recipe_id",
+        "lang",
+        "slug",
+        "title",
+        "summary",
+        "description",
+        "category",
+        "cuisine",
+        "difficulty",
+        "servings",
+        "notes",
+        "variant_group_title",
+        "variant_label",
+        "image_alt",
+      ],
+      recipeTranslations,
+    ),
+    buildInsertBlock(
+      "ingredient_translations",
+      ["ingredient_id", "lang", "item_text", "item_text_grams"],
+      ingredientTranslations,
+    ),
+    buildInsertBlock(
+      "step_translations",
+      ["step_id", "lang", "title", "instruction"],
+      stepTranslations,
+    ),
+    buildInsertBlock(
+      "tag_translations",
+      ["tag_id", "lang", "slug", "name"],
+      tagTranslations,
+    ),
     "COMMIT;",
     "",
   ];
