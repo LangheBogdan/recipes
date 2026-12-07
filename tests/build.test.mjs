@@ -217,8 +217,21 @@ test("escapes HTML entities safely and omits null optional specs without renderi
       path.join(outDir, "recipes", "scovergi-vegan-romanian-doughnuts.html"),
       "utf8",
     );
-    assert.ok(scovergiHtml.includes('href="https://youtu.be/9rHbg9XNUPw"'));
+    assert.ok(!scovergiHtml.includes("youtu.be"));
+    assert.ok(!scovergiHtml.includes("JamilaCuisine"));
     assert.ok(scovergiHtml.includes("Milk &amp; Eggs (Gogoși)"));
+
+    const chickenStockHtml = readFileSync(
+      path.join(outDir, "recipes", "basic-chicken-stock.html"),
+      "utf8",
+    );
+    assert.ok(!chickenStockHtml.includes("Mozza"));
+
+    const grilledCheeseHtml = readFileSync(
+      path.join(outDir, "recipes", "classic-grilled-cheese-sandwich.html"),
+      "utf8",
+    );
+    assert.ok(!grilledCheeseHtml.includes("frescocooks.com"));
 
     const pancakesHtml = readFileSync(
       path.join(outDir, "recipes", "pancakes.html"),
@@ -226,6 +239,49 @@ test("escapes HTML entities safely and omits null optional specs without renderi
     );
     assert.ok(!pancakesHtml.includes("data-variant-switcher"));
     assert.ok(pancakesHtml.includes("200 kcal / 100g"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("buildSite omits all third-party links and removed chef/cookbook attributions from seeded pages", () => {
+  const dir = makeTempDir();
+  try {
+    const dbPath = path.join(dir, "clean-site.sqlite");
+    const outDir = path.join(dir, "dist");
+    seedDatabase({
+      dbPath,
+      schemaPath: DEFAULT_SCHEMA_PATH,
+      seedPath: DEFAULT_SEED_PATH,
+    });
+    buildSite({ dbPath, outDir });
+
+    const htmlFiles = [
+      path.join(outDir, "index.html"),
+      path.join(outDir, "ro", "index.html"),
+      ...readdirSync(path.join(outDir, "recipes"))
+        .filter((f) => f.endsWith(".html"))
+        .map((f) => path.join(outDir, "recipes", f)),
+      ...readdirSync(path.join(outDir, "ro", "retete"))
+        .filter((f) => f.endsWith(".html"))
+        .map((f) => path.join(outDir, "ro", "retete", f)),
+    ];
+
+    for (const file of htmlFiles) {
+      const html = readFileSync(file, "utf8");
+      const externalAnchors = [...html.matchAll(/<a\b[^>]*href="(https?:\/\/[^"]+)"/gi)].map(
+        (m) => m[1],
+      );
+      assert.deepEqual(
+        externalAnchors,
+        [],
+        `Unexpected external link in ${file}: ${externalAnchors.join(", ")}`,
+      );
+      assert.ok(
+        !/\b(?:JamilaCuisine|Mozza)\b|youtu\.be|frescocooks\.com/i.test(html),
+        `Removed attribution leaked into ${file}`,
+      );
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
