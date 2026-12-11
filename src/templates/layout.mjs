@@ -14,7 +14,7 @@ export function formatMinutes(minutes, lang = "en") {
   return formatMinutesI18n(minutes, lang);
 }
 
-function renderConversionDialog(msg) {
+export function renderConversionDialog(msg) {
   const c = msg.conversions;
   return `    <dialog
       id="conversion-dialog"
@@ -129,6 +129,7 @@ export function renderLayout({
   description,
   assetBase,
   homeHref = assetBase,
+  exploreHref = homeHref,
   lang = "en",
   alternateLangHref = null,
   pageType = "explore",
@@ -164,7 +165,7 @@ export function renderLayout({
       ? `${langSwitcherHtml}<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>${escapeHtml(msg.nav.conversions)}</span></button>
           <span class="site-nav__badge tabular-nums">${escapeHtml(msg.nav.recipeCount(totalRecipes))}</span>`
       : `${langSwitcherHtml}<button type="button" class="site-nav__btn" data-open-conversions="header">${icons.scale}<span>${escapeHtml(msg.nav.conversions)}</span></button>
-          <a class="site-nav__link" href="${escapeHtml(homeHref)}">${icons.arrowLeft}<span class="site-nav__link-full">${escapeHtml(msg.nav.allRecipes)}</span><span class="site-nav__link-short">${escapeHtml(msg.nav.allRecipesShort)}</span></a>`;
+          <a class="site-nav__link" href="${escapeHtml(exploreHref)}">${icons.arrowLeft}<span class="site-nav__link-full">${escapeHtml(msg.nav.allRecipes)}</span><span class="site-nav__link-short">${escapeHtml(msg.nav.allRecipesShort)}</span></a>`;
 
   const scriptTag = scriptPath
     ? `\n    <script type="module" src="${assetBase}${scriptPath}"></script>`
@@ -181,7 +182,7 @@ export function renderLayout({
 
   const footerActions = `<div class="site-footer__actions">
           <button type="button" class="site-footer__btn" data-open-conversions="footer">${escapeHtml(msg.nav.conversions)}</button>${privacyButton}
-          <a href="${escapeHtml(homeHref)}">${escapeHtml(msg.nav.allRecipes)}</a>
+          <a href="${escapeHtml(exploreHref)}">${escapeHtml(msg.nav.allRecipes)}</a>
         </div>`;
 
   const consentBanner = hasAnalytics

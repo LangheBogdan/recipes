@@ -3,6 +3,9 @@ export const ro = {
   ogLocale: "ro_RO",
   ogLocaleAlternate: "en_US",
   brandName: "Recipes by LBL",
+  homePageTitle: "Recipes by LBL - Rețete testate acasă",
+  homePageDescription:
+    "Douăzeci și șapte de rețete culinare testate, de la pancakes la tigaie până la gogoși pufoase, cântărite la gram.",
   explorePageTitle: "Recipes by LBL — Explorează rețete",
   explorePageDescription:
     "Colecție personală de rețete culinare testate, cu căutare instantă, filtre și conversii în grame.",
@@ -99,5 +102,39 @@ export const ro = {
     text: "Folosim Google Analytics pentru a vedea ce rețete sunt vizitate și căutate. Fără reclame sau urmărire pe alte site-uri.",
     decline: "Refuză",
     accept: "Acceptă",
+  },
+  home: {
+    coverTitle: "RECIPES BY LBL",
+    topSearch: "Caută rețete",
+    topExplore: "Toate rețetele",
+    topHomeAria: "Înapoi sus pe Recipes by LBL",
+    s1Headline: "Douăzeci și șapte de rețete cântărite la gram",
+    s1Body:
+      "Fiecare preparat din acest caiet este gătit, măsurat și notat clar ca să iasă la fel de bine într-o seară din cursul săptămânii sau în weekend.",
+    s1Cta: "Deschide catalogul",
+    s2Headline: "Fontă încinsă, fructe de sezon și cafea rece cu spumă",
+    s2Body:
+      "Începe dimineața cu pancakes la tigaie, frigănele rumenite, cinci parfait-uri cu iaurt sau un cappuccino freddo agitat la shaker.",
+    s2Cta: "Vezi rețeta de pancakes",
+    s3Headline: "Foc iute, tigaie de fontă și supe de oase gătite lent",
+    s3Body:
+      "Antricot de vită mediu tras în unt cu cimbru, pulpe glazurate cu miere și sos cu piper verde fără alcool pe bază de stock făcut în casă.",
+    s3Cta: "Gătește antricot la fontă",
+    s4Headline: "Preparate românești de familie, scrise pas cu pas",
+    s4Body:
+      "Gogoși pufoase cu coajă de lămâie, scovergi crocante de post și ghiveci de legume copt lent, cu cantități exacte și timpi verificați.",
+    s4Cta: "Vezi gogoșile pufoase",
+    s5Headline: "Caută rapid orice preparat și trece lista în grame",
+    s5Body:
+      "Răsfoiește toate cele 27 de rețete în română sau engleză, filtrează după ingrediente sau timp și deschide oricând calculatorul de conversii.",
+    s5PrimaryCta: "Explorează toate rețetele",
+    s5SearchCta: "Căutare rapidă",
+    s5ConversionsCta: "Ghid de conversii",
+    dialogTitle: "Caută o rețetă",
+    dialogCloseAria: "Închide căutarea de rețete",
+    dialogPlaceholder: "Caută după nume, ingredient sau etichetă...",
+    dialogEmpty: "Nicio rețetă nu corespunde căutării.",
+    dialogBrowseAll: "Vezi tot catalogul",
+    loadingLabel: "Pregătim masa...",
   },
 };

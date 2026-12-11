@@ -96,7 +96,7 @@ test("no generated HTML contains root-absolute URLs and all local href/src targe
     const htmlFiles = collectHtmlFiles(outDir).filter(
       (file) => !/^google[a-f0-9]+\.html$/i.test(path.basename(file)),
     );
-    assert.equal(htmlFiles.length, result.recipeCount + 1 + result.roRecipeCount + 1);
+    assert.equal(htmlFiles.length, result.recipeCount + 2 + result.roRecipeCount + 2);
 
     const attrRe = /\b(?:href|src)="([^"]+)"/g;
     for (const file of htmlFiles) {
@@ -197,12 +197,20 @@ test("escapes HTML entities safely and omits null optional specs without renderi
 
     const indexHtml = readFileSync(path.join(outDir, "index.html"), "utf8");
     assert.ok(!indexHtml.includes("<script>alert(1)</script>"));
-    assert.ok(indexHtml.includes("site-brand__logo"));
+    assert.ok(indexHtml.includes('id="parallax-stage"'));
     assert.ok(indexHtml.includes("Recipes by LBL"));
     assert.ok(indexHtml.includes('id="conversion-dialog"'));
+    assert.ok(indexHtml.includes('id="quick-search-dialog"'));
     assert.ok(indexHtml.includes('closedby="any"'));
-    assert.ok(indexHtml.includes("5 variations"));
-    assert.ok(indexHtml.includes("2 variations"));
+
+    const exploreHtml = readFileSync(path.join(outDir, "explore.html"), "utf8");
+    assert.ok(!exploreHtml.includes("<script>alert(1)</script>"));
+    assert.ok(exploreHtml.includes("site-brand__logo"));
+    assert.ok(exploreHtml.includes("Recipes by LBL"));
+    assert.ok(exploreHtml.includes('id="conversion-dialog"'));
+    assert.ok(exploreHtml.includes('closedby="any"'));
+    assert.ok(exploreHtml.includes("5 variations"));
+    assert.ok(exploreHtml.includes("2 variations"));
 
     const parfaitHtml = readFileSync(
       path.join(outDir, "recipes", "classic-berry-parfait.html"),
@@ -334,6 +342,8 @@ test("buildSite generates full Romanian edition under dist/ro/ with localized sl
     assert.equal(result.roRecipeCount, result.recipeCount);
     assert.equal(result.roRecipeCount, 27);
     assert.ok(existsSync(path.join(outDir, "ro", "index.html")));
+    assert.ok(existsSync(path.join(outDir, "ro", "exploreaza.html")));
+    assert.ok(existsSync(path.join(outDir, "explore.html")));
     assert.ok(existsSync(path.join(outDir, "ro", "search-index.json")));
 
     const roPages = readdirSync(path.join(outDir, "ro", "retete"));
@@ -341,7 +351,18 @@ test("buildSite generates full Romanian edition under dist/ro/ with localized sl
     assert.ok(roPages.includes("scovergi-de-post.html"));
     assert.ok(roPages.includes("gogosi-pufoase-cu-lapte-oua-si-lamaie.html"));
 
-    const roExplore = readFileSync(path.join(outDir, "ro", "index.html"), "utf8");
+    const roHome = readFileSync(path.join(outDir, "ro", "index.html"), "utf8");
+    assert.ok(roHome.includes('<html lang="ro">'));
+    assert.ok(roHome.includes("Recipes by LBL - Rețete testate acasă"));
+    assert.ok(roHome.includes('id="parallax-stage"'));
+    assert.ok(roHome.includes('href="../favicon.svg"'));
+    assert.ok(roHome.includes('hreflang="en"'));
+    assert.ok(roHome.includes('hreflang="ro"'));
+    assert.ok(roHome.includes('hreflang="x-default"'));
+    assert.ok(roHome.includes("data-lang-switch"));
+    assert.ok(roHome.includes('aria-label="Schimbă în engleză"'));
+
+    const roExplore = readFileSync(path.join(outDir, "ro", "exploreaza.html"), "utf8");
     assert.ok(roExplore.includes('<html lang="ro">'));
     assert.ok(roExplore.includes("Recipes by LBL — Explorează rețete"));
     assert.ok(roExplore.includes('href="../favicon.svg"'));
@@ -352,7 +373,11 @@ test("buildSite generates full Romanian edition under dist/ro/ with localized sl
     assert.ok(roExplore.includes('aria-label="Schimbă în engleză"'));
     assert.ok(!roExplore.includes('hreflang="en"\n            lang="en"'));
 
-    const enExplore = readFileSync(path.join(outDir, "index.html"), "utf8");
+    const enHome = readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.ok(enHome.includes('aria-label="Switch to Romanian"'));
+    assert.ok(!enHome.includes('hreflang="ro"\n            lang="ro"'));
+
+    const enExplore = readFileSync(path.join(outDir, "explore.html"), "utf8");
     assert.ok(enExplore.includes('aria-label="Switch to Romanian"'));
     assert.ok(!enExplore.includes('hreflang="ro"\n            lang="ro"'));
 

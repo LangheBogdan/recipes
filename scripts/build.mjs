@@ -20,6 +20,7 @@ import {
   openDb,
 } from "./db.mjs";
 import { renderExplorePage } from "../src/templates/explore.mjs";
+import { renderHomePage } from "../src/templates/home.mjs";
 import { renderRecipePage } from "../src/templates/recipe.mjs";
 import {
   renderRobotsTxt,
@@ -133,11 +134,17 @@ export function buildSite({
   const hasRoEdition = roRecipes.length > 0;
   const enHomeAbs = toAbsoluteUrl(siteConfig.siteUrl, "");
   const roHomeAbs = toAbsoluteUrl(siteConfig.siteUrl, "ro/");
-  const exploreAlternates = hasRoEdition
+  const homeAlternates = hasRoEdition
     ? { en: enHomeAbs, ro: roHomeAbs, xDefault: enHomeAbs }
     : null;
 
-  // EN Explore + Search Index
+  const enExploreAbs = toAbsoluteUrl(siteConfig.siteUrl, "explore.html");
+  const roExploreAbs = toAbsoluteUrl(siteConfig.siteUrl, "ro/exploreaza.html");
+  const exploreAlternates = hasRoEdition
+    ? { en: enExploreAbs, ro: roExploreAbs, xDefault: enExploreAbs }
+    : null;
+
+  // EN Home + Explore + Search Index
   const enSearchIndexJson = JSON.stringify(
     enRecipes.map(toSearchIndexEntry),
     null,
@@ -149,6 +156,21 @@ export function buildSite({
     "utf8",
   );
 
+  const enHomeHtml = renderHomePage({
+    recipes: enRecipes,
+    searchIndexJson: enSearchIndexJson,
+    siteConfig,
+    lang: "en",
+    assetBase: "./",
+    exploreHref: "./explore.html",
+    alternateLangHref: hasRoEdition ? "./ro/" : null,
+    pagePath: "",
+    recipeBasePath: "recipes/",
+    recipeLinkBase: "./recipes/",
+    alternates: homeAlternates,
+  });
+  writeFileSync(path.join(outDir, "index.html"), enHomeHtml, "utf8");
+
   const enExploreHtml = renderExplorePage({
     recipes: enRecipes,
     categories: enCategories,
@@ -158,15 +180,16 @@ export function buildSite({
     lang: "en",
     assetBase: "./",
     homeHref: "./",
-    alternateLangHref: hasRoEdition ? "./ro/" : null,
-    pagePath: "",
+    exploreHref: "./explore.html",
+    alternateLangHref: hasRoEdition ? "./ro/exploreaza.html" : null,
+    pagePath: "explore.html",
     recipeBasePath: "recipes/",
     recipeLinkBase: "./recipes/",
     alternates: exploreAlternates,
   });
-  writeFileSync(path.join(outDir, "index.html"), enExploreHtml, "utf8");
+  writeFileSync(path.join(outDir, "explore.html"), enExploreHtml, "utf8");
 
-  const pages = ["index.html"];
+  const pages = ["index.html", "explore.html"];
   const sitemapEntries = [];
 
   const enDates = enRecipes
@@ -180,6 +203,13 @@ export function buildSite({
     lastmod: latestEnDate,
     changefreq: "weekly",
     priority: "1.0",
+    alternates: homeAlternates,
+  });
+  sitemapEntries.push({
+    loc: enExploreAbs,
+    lastmod: latestEnDate,
+    changefreq: "weekly",
+    priority: "0.9",
     alternates: exploreAlternates,
   });
 
@@ -206,6 +236,7 @@ export function buildSite({
       lang: "en",
       assetBase: "../",
       homeHref: "../",
+      exploreHref: "../explore.html",
       alternateLangHref: roSlug
         ? `../ro/retete/${encodeURIComponent(roSlug)}.html`
         : null,
@@ -237,6 +268,22 @@ export function buildSite({
     "utf8",
   );
 
+  const roHomeHtml = renderHomePage({
+    recipes: roRecipes,
+    searchIndexJson: roSearchIndexJson,
+    siteConfig,
+    lang: "ro",
+    assetBase: "../",
+    exploreHref: "./exploreaza.html",
+    alternateLangHref: "../",
+    pagePath: "ro/",
+    recipeBasePath: "ro/retete/",
+    recipeLinkBase: "./retete/",
+    alternates: homeAlternates,
+  });
+  writeFileSync(path.join(outDir, "ro", "index.html"), roHomeHtml, "utf8");
+  pages.push(path.join("ro", "index.html"));
+
   const roExploreHtml = renderExplorePage({
     recipes: roRecipes,
     categories: roCategories,
@@ -246,14 +293,19 @@ export function buildSite({
     lang: "ro",
     assetBase: "../",
     homeHref: "./",
-    alternateLangHref: "../",
-    pagePath: "ro/",
+    exploreHref: "./exploreaza.html",
+    alternateLangHref: "../explore.html",
+    pagePath: "ro/exploreaza.html",
     recipeBasePath: "ro/retete/",
     recipeLinkBase: "./retete/",
     alternates: exploreAlternates,
   });
-  writeFileSync(path.join(outDir, "ro", "index.html"), roExploreHtml, "utf8");
-  pages.push(path.join("ro", "index.html"));
+  writeFileSync(
+    path.join(outDir, "ro", "exploreaza.html"),
+    roExploreHtml,
+    "utf8",
+  );
+  pages.push(path.join("ro", "exploreaza.html"));
 
   if (hasRoEdition) {
     const roDates = roRecipes
@@ -266,6 +318,13 @@ export function buildSite({
       lastmod: latestRoDate,
       changefreq: "weekly",
       priority: "1.0",
+      alternates: homeAlternates,
+    });
+    sitemapEntries.push({
+      loc: roExploreAbs,
+      lastmod: latestRoDate,
+      changefreq: "weekly",
+      priority: "0.9",
       alternates: exploreAlternates,
     });
   }
@@ -288,6 +347,7 @@ export function buildSite({
       lang: "ro",
       assetBase: "../../",
       homeHref: "../",
+      exploreHref: "../exploreaza.html",
       alternateLangHref: `../../recipes/${encodeURIComponent(enSlug)}.html`,
       recipePath: roRelPath,
       alternates,

@@ -3,6 +3,9 @@ export const en = {
   ogLocale: "en_US",
   ogLocaleAlternate: "ro_RO",
   brandName: "Recipes by LBL",
+  homePageTitle: "Recipes by LBL - Tested Home Cooking",
+  homePageDescription:
+    "Twenty-seven tested home recipes from morning cast-iron pancakes to Romanian gogosi, weighed to the gram.",
   explorePageTitle: "Recipes by LBL — Explore",
   explorePageDescription:
     "Personal collection of tested culinary recipes with instant search and filtering.",
@@ -99,5 +102,39 @@ export const en = {
     text: "We use Google Analytics to see which recipes are visited and searched. No ads or cross-site tracking.",
     decline: "Decline",
     accept: "Accept",
+  },
+  home: {
+    coverTitle: "RECIPES BY LBL",
+    topSearch: "Find a Recipe",
+    topExplore: "All Recipes",
+    topHomeAria: "Return to top of Recipes by LBL",
+    s1Headline: "Twenty-seven home recipes weighed to the gram",
+    s1Body:
+      "Every dish in this kitchen notebook is cooked, measured, and written down so it comes out the same way on a weeknight or a Sunday.",
+    s1Cta: "Open Recipe Catalog",
+    s2Headline: "Warm cast iron, bright fruit, and cold shaken coffee",
+    s2Body:
+      "Start the table with skillet pancakes, crisp Romanian friganele, five seasonal yogurt parfaits, or an iced cappuccino freddo.",
+    s2Cta: "Make Skillet Pancakes",
+    s3Headline: "High heat, seasoned iron, and stocks from scratch",
+    s3Body:
+      "Medium rib-eye basted in thyme butter, honey-glazed chicken thighs, and alcohol-free peppercorn sauce built on slow-simmered brown bone stock.",
+    s3Cta: "Cook Beef Entrecote",
+    s4Headline: "Romanian kitchen classics made right at home",
+    s4Body:
+      "Lemon-scented fluffy gogosi, crisp vegan scovergi, and slow-roasted vegetable ghiveci with exact dough weights and baking times.",
+    s4Cta: "Bake Fluffy Gogosi",
+    s5Headline: "Search every dish and switch any list to grams",
+    s5Body:
+      "Browse all 27 recipes in English or Romanian, filter by ingredient or cooking time, and open the built-in conversion calculator whenever you need it.",
+    s5PrimaryCta: "Explore All Recipes",
+    s5SearchCta: "Quick Search",
+    s5ConversionsCta: "Conversion Guide",
+    dialogTitle: "Find a Recipe",
+    dialogCloseAria: "Close recipe search",
+    dialogPlaceholder: "Search by dish, ingredient, or tag...",
+    dialogEmpty: "No recipes matched that search.",
+    dialogBrowseAll: "Browse full catalog",
+    loadingLabel: "Setting the kitchen table...",
   },
 };

@@ -228,6 +228,7 @@ export function renderRecipePage({
   lang = "en",
   assetBase = "../",
   homeHref = "../",
+  exploreHref = homeHref,
   alternateLangHref = null,
   recipePath = null,
   alternates = null,
@@ -425,7 +426,7 @@ ${notesHtml ? `\n${notesHtml}` : ""}
         </div>
       </article>
 
-${renderRelatedSection(relatedRecipes, { assetBase, homeHref, lang, msg })}
+${renderRelatedSection(relatedRecipes, { assetBase, homeHref: exploreHref, lang, msg })}
 
       <div class="toast-region" role="region" aria-label="${escapeHtml(r.notificationsAria)}">
         <div
@@ -485,6 +486,7 @@ ${renderRelatedSection(relatedRecipes, { assetBase, homeHref, lang, msg })}
     description: recipe.summary,
     assetBase,
     homeHref,
+    exploreHref,
     lang,
     alternateLangHref,
     pageType: "recipe",
