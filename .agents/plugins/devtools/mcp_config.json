@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "chrome": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.17.0",
+        "--isolated",
+        "--no-usage-statistics",
+        "--no-performance-crux",
+        "--no-file-navigations",
+        "--allowedUrlPattern=*://localhost:*/*",
+        "--allowedUrlPattern=*://127.0.0.1:*/*"
+      ]
+    }
+  }
+}
