@@ -5,7 +5,7 @@ export const ro = {
   brandName: "Recipes by LBL",
   homePageTitle: "Recipes by LBL - Rețete testate acasă",
   homePageDescription:
-    "Douăzeci și opt de rețete culinare testate, de la pancakes la tigaie până la gogoși pufoase, cântărite la gram.",
+    "Treizeci și șase de rețete culinare testate, de la pancakes la tigaie până la gogoși pufoase, cântărite la gram.",
   explorePageTitle: "Recipes by LBL — Explorează rețete",
   explorePageDescription:
     "Colecție personală de rețete culinare testate, cu căutare instantă, filtre și conversii în grame.",
@@ -108,7 +108,7 @@ export const ro = {
     topSearch: "Caută rețete",
     topExplore: "Toate rețetele",
     topHomeAria: "Înapoi sus pe Recipes by LBL",
-    s1Headline: "Douăzeci și opt de rețete cântărite la gram",
+    s1Headline: "Treizeci și șase de rețete cântărite la gram",
     s1Body:
       "Fiecare preparat din acest caiet este gătit, măsurat și notat clar ca să iasă la fel de bine într-o seară din cursul săptămânii sau în weekend.",
     s1Cta: "Deschide catalogul",
@@ -126,7 +126,7 @@ export const ro = {
     s4Cta: "Vezi gogoșile pufoase",
     s5Headline: "Caută rapid orice preparat și trece lista în grame",
     s5Body:
-      "Răsfoiește toate cele 28 de rețete în română sau engleză, filtrează după ingrediente sau timp și deschide oricând calculatorul de conversii.",
+      "Răsfoiește toate cele 36 de rețete în română sau engleză, filtrează după ingrediente sau timp și deschide oricând calculatorul de conversii.",
     s5PrimaryCta: "Explorează toate rețetele",
     s5SearchCta: "Căutare rapidă",
     s5ConversionsCta: "Ghid de conversii",

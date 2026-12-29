@@ -5,7 +5,7 @@ export const en = {
   brandName: "Recipes by LBL",
   homePageTitle: "Recipes by LBL - Tested Home Cooking",
   homePageDescription:
-    "Twenty-eight tested home recipes from morning cast-iron pancakes to Romanian gogosi, weighed to the gram.",
+    "Thirty-six tested home recipes from morning cast-iron pancakes to Romanian gogosi, weighed to the gram.",
   explorePageTitle: "Recipes by LBL — Explore",
   explorePageDescription:
     "Personal collection of tested culinary recipes with instant search and filtering.",
@@ -108,7 +108,7 @@ export const en = {
     topSearch: "Find a Recipe",
     topExplore: "All Recipes",
     topHomeAria: "Return to top of Recipes by LBL",
-    s1Headline: "Twenty-eight home recipes weighed to the gram",
+    s1Headline: "Thirty-six home recipes weighed to the gram",
     s1Body:
       "Every dish in this kitchen notebook is cooked, measured, and written down so it comes out the same way on a weeknight or a Sunday.",
     s1Cta: "Open Recipe Catalog",
@@ -126,7 +126,7 @@ export const en = {
     s4Cta: "Bake Fluffy Gogosi",
     s5Headline: "Search every dish and switch any list to grams",
     s5Body:
-      "Browse all 28 recipes in English or Romanian, filter by ingredient or cooking time, and open the built-in conversion calculator whenever you need it.",
+      "Browse all 36 recipes in English or Romanian, filter by ingredient or cooking time, and open the built-in conversion calculator whenever you need it.",
     s5PrimaryCta: "Explore All Recipes",
     s5SearchCta: "Quick Search",
     s5ConversionsCta: "Conversion Guide",

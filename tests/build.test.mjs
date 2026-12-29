@@ -340,14 +340,14 @@ test("buildSite generates full Romanian edition under dist/ro/ with localized sl
     const result = buildSite({ dbPath: DEFAULT_DB_PATH, outDir });
 
     assert.equal(result.roRecipeCount, result.recipeCount);
-    assert.equal(result.roRecipeCount, 28);
+    assert.equal(result.roRecipeCount, 36);
     assert.ok(existsSync(path.join(outDir, "ro", "index.html")));
     assert.ok(existsSync(path.join(outDir, "ro", "exploreaza.html")));
     assert.ok(existsSync(path.join(outDir, "explore.html")));
     assert.ok(existsSync(path.join(outDir, "ro", "search-index.json")));
 
     const roPages = readdirSync(path.join(outDir, "ro", "retete"));
-    assert.equal(roPages.length, 28);
+    assert.equal(roPages.length, 36);
     assert.ok(roPages.includes("scovergi-de-post.html"));
     assert.ok(roPages.includes("gogosi-pufoase-cu-lapte-oua-si-lamaie.html"));
 
@@ -440,8 +440,8 @@ test("buildSite omits untranslated new EN recipe from /ro/ and throws on partial
     }
 
     const res = buildSite({ dbPath, outDir });
-    assert.equal(res.recipeCount, 29);
-    assert.equal(res.roRecipeCount, 28);
+    assert.equal(res.recipeCount, 37);
+    assert.equal(res.roRecipeCount, 36);
     const enHtml = readFileSync(
       path.join(outDir, "recipes", "english-only-toast.html"),
       "utf8",
