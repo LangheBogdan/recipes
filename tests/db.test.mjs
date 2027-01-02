@@ -40,7 +40,7 @@ test("schema and seed load all committed recipes accurately", () => {
     const db = openDb(dbPath);
     try {
       const recipes = getAllRecipes(db);
-      assert.equal(recipes.length, 36);
+      assert.equal(recipes.length, 38);
 
       const slugs = recipes.map((r) => r.slug);
       for (const expectedSlug of [
@@ -288,7 +288,7 @@ test("committed data/recipes.sqlite matches data/schema.sql + data/seed.sql with
         getAllRecipes(rebuiltDb, { lang: "ro" }),
         "Romanian translations drifted between data/recipes.sqlite and data/seed.sql",
       );
-      assert.equal(getAllRecipes(committedDb, { lang: "ro" }).length, 36);
+      assert.equal(getAllRecipes(committedDb, { lang: "ro" }).length, 38);
     } finally {
       committedDb.close();
       rebuiltDb.close();
